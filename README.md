@@ -23,7 +23,7 @@
 | Governed self-service and natural-language insights with Databricks AI/BI and Genie; Teams access | Genie Agent generated from the same definitions, with trusted SQL, benchmarks and a Conversation API smoke test |
 | Cook projections, recommended ordering, demand signals, promotion analysis | Cook-forecast accuracy, waste and stock-outs during LTO weeks; recommended-order acceptance |
 | Experimentation | Staggered-rollout **difference-in-differences** against not-yet-live control restaurants, by adoption tier |
-| Insight experiences: dashboards, narratives, agents | Genie, gold scorecard with recommended actions, `ai_query` franchise briefings |
+| Insight experiences: dashboards, narratives, agents | Executive AI/BI dashboard (deployed as code, with Ask Genie), Genie, gold scorecard with recommended actions, `ai_query` franchise briefings |
 | AI-ready pipelines, responsible-AI controls | Numbers always come from SQL; the LLM only writes prose; benchmarks grade Genie; UC lineage and permissions |
 
 ## Run it (about 10 minutes)
@@ -31,7 +31,7 @@
 Requires a Databricks workspace with Unity Catalog, serverless compute and a SQL warehouse (Free Edition works).
 
 ```bash
-databricks bundle deploy -t dev --var warehouse_id=<sql_warehouse_id>   # or leave blank to auto-pick
+databricks bundle deploy -t dev   # uses "Serverless Starter Warehouse"; or --var warehouse_id=<id>
 databricks bundle run ai_rollout_intelligence -t dev
 ```
 
@@ -67,7 +67,7 @@ Before sharing publicly, also run the official validator from `github.com/apache
 2. **Ossie file (60s):** Open `semantic/restaurant_ops.ossie.yaml`. Show `comp_sales_growth` (comp days only, same weekday LY) and the `ai_context` instructions. "This is vendor-neutral and lives in Git. Databricks, Snowflake, dbt, Tableau and Power BI can all read it."
 3. **Metric view (45s):** Notebook 01 compiles it to a UC metric view, queried with `MEASURE()` at any grain. Show the registry row and the `export_to_ossie` round trip.
 4. **Genie (90s):** Ask *"Is the AI rollout working?"*, then *"Which franchise groups have the lowest AI adoption in the last 28 days?"*, then *"How did cook forecast accuracy hold up during promos for AI-live versus pre-AI restaurants?"* Point out that "SSS", "comps" and "speed of service" all resolve to the certified definitions.
-5. **So what (45s):** Open the scorecard: 75 low-adoption restaurants, recommended actions, and the waste opportunity. "Installs are an IT metric; adoption is an operations metric; impact is the business metric. I'd run the AI program on all three."
+5. **So what (45s):** Open the executive dashboard: what AI is worth by wave, adoption driving value, and the 75 low-adoption restaurants with recommended actions and the waste opportunity. Every number on it comes from the same metric view Genie uses. "Installs are an IT metric; adoption is an operations metric; impact is the business metric. I'd run the AI program on all three."
 6. **Close (30s):** "Next would be Teams access through the Genie connector, row-level security by franchise group, and Genie benchmarks in CI so answers don't drift."
 
 ## Repo layout
@@ -80,7 +80,8 @@ src/restaurant_demo/measures.py                 reads certified measures from th
 src/restaurant_demo/gold.py                     DiD impact + restaurant scorecard, built only on certified measures
 src/restaurant_demo/genie_space.py              Genie Agent definition (instructions, trusted SQL, benchmarks)
 notebooks/00-04                          Databricks notebooks
-databricks.yml                           bundle with a 5-task job
+dashboards/ai_rollout_exec.lvdash.json   executive AI/BI dashboard (bundle resource, links the Genie Agent)
+databricks.yml                           bundle: 5-task job + dashboard
 tests/test_demo.py                       local checks
 ```
 

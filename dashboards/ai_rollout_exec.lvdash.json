@@ -1,0 +1,908 @@
+{
+  "datasets": [
+    {
+      "name": "ds_kpis",
+      "displayName": "Headline KPIs (last 28 days)",
+      "queryLines": [
+        "WITH win AS (SELECT date_sub(MAX(business_date), 27) AS d0, MAX(business_date) AS d1 FROM fact_restaurant_day),\n",
+        "comp AS (\n",
+        "  SELECT MEASURE(comp_sales_growth) AS comp_sales_growth_28d\n",
+        "  FROM mv_restaurant_ops\n",
+        "  WHERE business_date >= (SELECT d0 FROM win) AND business_date <= (SELECT d1 FROM win)),\n",
+        "adopt AS (\n",
+        "  SELECT MEASURE(ai_adoption_rate) AS ai_adoption_rate_28d\n",
+        "  FROM mv_restaurant_ops\n",
+        "  WHERE ai_status = 'AI Live' AND business_date >= (SELECT d0 FROM win) AND business_date <= (SELECT d1 FROM win)),\n",
+        "sc AS (\n",
+        "  SELECT SUM(CASE WHEN adoption_tier <> 'Not Yet Live' THEN 1 ELSE 0 END) AS ai_live_restaurants,\n",
+        "         SUM(CASE WHEN adoption_tier LIKE 'Low%' THEN 1 ELSE 0 END) AS low_adoption_restaurants,\n",
+        "         SUM(CASE WHEN adoption_tier LIKE 'Low%' THEN est_annual_waste_opportunity_usd ELSE 0 END) AS low_adoption_waste_opportunity_usd\n",
+        "  FROM gold_restaurant_ai_scorecard)\n",
+        "SELECT comp.comp_sales_growth_28d, adopt.ai_adoption_rate_28d, sc.ai_live_restaurants,\n",
+        "       sc.low_adoption_restaurants, sc.low_adoption_waste_opportunity_usd\n",
+        "FROM comp CROSS JOIN adopt CROSS JOIN sc"
+      ]
+    },
+    {
+      "name": "ds_impact",
+      "displayName": "AI impact by rollout wave",
+      "queryLines": [
+        "WITH d AS (\n",
+        "  SELECT ai_rollout_wave, metric_name, did_effect, did_effect_pct_of_baseline\n",
+        "  FROM gold_ai_impact_did\n",
+        "  WHERE adoption_tier = 'All treated restaurants'\n",
+        "    AND metric_name IN ('avg_dt_service_seconds', 'chicken_waste_pct', 'cook_forecast_accuracy', 'sales_per_restaurant_day'))\n",
+        "SELECT\n",
+        "  CASE metric_name\n",
+        "    WHEN 'sales_per_restaurant_day' THEN '1. Sales per restaurant-day'\n",
+        "    WHEN 'avg_dt_service_seconds' THEN '2. Drive-thru time'\n",
+        "    WHEN 'chicken_waste_pct' THEN '3. Chicken waste'\n",
+        "    WHEN 'cook_forecast_accuracy' THEN '4. Cook forecast accuracy'\n",
+        "  END AS metric,\n",
+        "  MAX(CASE WHEN ai_rollout_wave = 'Wave 1' THEN CASE WHEN metric_name = 'cook_forecast_accuracy'\n",
+        "        THEN format_string('%+.1f pts', did_effect * 100) ELSE format_string('%+.1f%%', did_effect_pct_of_baseline * 100) END END) AS wave_1,\n",
+        "  MAX(CASE WHEN ai_rollout_wave = 'Wave 2' THEN CASE WHEN metric_name = 'cook_forecast_accuracy'\n",
+        "        THEN format_string('%+.1f pts', did_effect * 100) ELSE format_string('%+.1f%%', did_effect_pct_of_baseline * 100) END END) AS wave_2,\n",
+        "  MAX(CASE WHEN ai_rollout_wave = 'Wave 3' THEN CASE WHEN metric_name = 'cook_forecast_accuracy'\n",
+        "        THEN format_string('%+.1f pts', did_effect * 100) ELSE format_string('%+.1f%%', did_effect_pct_of_baseline * 100) END END) AS wave_3,\n",
+        "  CASE WHEN metric_name IN ('avg_dt_service_seconds', 'chicken_waste_pct') THEN 'Lower is better' ELSE 'Higher is better' END AS direction\n",
+        "FROM d\n",
+        "GROUP BY metric_name\n",
+        "ORDER BY metric"
+      ]
+    },
+    {
+      "name": "ds_adoption",
+      "displayName": "AI impact by adoption tier",
+      "queryLines": [
+        "SELECT\n",
+        "  CASE WHEN adoption_tier LIKE 'Low%' THEN 'Low (<45%)'\n",
+        "       WHEN adoption_tier LIKE 'Medium%' THEN 'Medium (45-70%)'\n",
+        "       ELSE 'High (70%+)' END AS adoption_tier,\n",
+        "  CASE WHEN metric_name = 'chicken_waste_pct' THEN 'Chicken waste' ELSE 'Drive-thru time' END AS metric,\n",
+        "  -AVG(did_effect_pct_of_baseline) AS reduction_vs_control\n",
+        "FROM gold_ai_impact_did\n",
+        "WHERE adoption_tier <> 'All treated restaurants'\n",
+        "  AND metric_name IN ('chicken_waste_pct', 'avg_dt_service_seconds')\n",
+        "GROUP BY 1, 2\n",
+        "ORDER BY 2, 1"
+      ]
+    },
+    {
+      "name": "ds_trend",
+      "displayName": "Weekly KPIs by AI status",
+      "queryLines": [
+        "SELECT business_week, ai_status,\n",
+        "       MEASURE(avg_dt_service_seconds) AS avg_dt_service_seconds,\n",
+        "       MEASURE(chicken_waste_pct) AS chicken_waste_pct,\n",
+        "       MEASURE(restaurant_count) AS restaurants\n",
+        "FROM mv_restaurant_ops\n",
+        "WHERE business_week >= DATE'2025-01-06' AND business_week <= DATE'2026-11-23'\n",
+        "GROUP BY business_week, ai_status\n",
+        "ORDER BY business_week, ai_status"
+      ]
+    },
+    {
+      "name": "ds_groups",
+      "displayName": "Franchise groups with low-adoption restaurants",
+      "queryLines": [
+        "SELECT franchise_group, restaurants, low_adoption_restaurants,\n",
+        "       adoption_pct / 100 AS ai_adoption_rate,\n",
+        "       waste_opportunity_usd, recommended_action, briefing\n",
+        "FROM gold_franchise_ai_briefing\n",
+        "WHERE low_adoption_restaurants > 0\n",
+        "ORDER BY waste_opportunity_usd DESC"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "executive_view",
+      "displayName": "Executive view",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "header",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Restaurant AI Rollout: Executive View\n",
+                "\n",
+                "**Is the AI rollout working, and where is value being left on the table?** ",
+                "Impact compares each rollout wave with restaurants not yet live (difference-in-differences), not AI-live with pre-AI averages. ",
+                "All metrics come from the certified Ossie semantic model. Synthetic data; concept demo."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-comp-sales",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [
+                    {
+                      "name": "comp_sales_growth_28d",
+                      "expression": "`comp_sales_growth_28d`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "comp_sales_growth_28d",
+                  "displayName": "Comp sales growth",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Comp sales growth",
+                "showTitle": true,
+                "description": "All restaurants, last 28 days vs same weekday last year",
+                "showDescription": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-adoption",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [
+                    {
+                      "name": "ai_adoption_rate_28d",
+                      "expression": "`ai_adoption_rate_28d`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "ai_adoption_rate_28d",
+                  "displayName": "AI adoption",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "AI adoption",
+                "showTitle": true,
+                "description": "Share of AI recommendations acted on, AI-live restaurants, last 28 days",
+                "showDescription": true
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-low-adoption",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [
+                    {
+                      "name": "low_adoption_restaurants",
+                      "expression": "`low_adoption_restaurants`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "low_adoption_restaurants",
+                  "displayName": "Low-adoption restaurants"
+                }
+              },
+              "frame": {
+                "title": "Low-adoption restaurants",
+                "showTitle": true,
+                "description": "AI-live restaurants below 45% adoption",
+                "showDescription": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-waste-opportunity",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [
+                    {
+                      "name": "low_adoption_waste_opportunity_usd",
+                      "expression": "`low_adoption_waste_opportunity_usd`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "low_adoption_waste_opportunity_usd",
+                  "displayName": "Annual waste opportunity",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Annual waste opportunity",
+                "showTitle": true,
+                "description": "Low-adoption restaurants vs high adopters, per year",
+                "showDescription": true
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "impact-by-wave",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_impact",
+                  "fields": [
+                    {
+                      "name": "metric",
+                      "expression": "`metric`"
+                    },
+                    {
+                      "name": "wave_1",
+                      "expression": "`wave_1`"
+                    },
+                    {
+                      "name": "wave_2",
+                      "expression": "`wave_2`"
+                    },
+                    {
+                      "name": "wave_3",
+                      "expression": "`wave_3`"
+                    },
+                    {
+                      "name": "direction",
+                      "expression": "`direction`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "metric",
+                    "displayName": "Metric"
+                  },
+                  {
+                    "fieldName": "wave_1",
+                    "displayName": "Wave 1"
+                  },
+                  {
+                    "fieldName": "wave_2",
+                    "displayName": "Wave 2"
+                  },
+                  {
+                    "fieldName": "wave_3",
+                    "displayName": "Wave 3"
+                  },
+                  {
+                    "fieldName": "direction",
+                    "displayName": "Direction"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "What AI is worth: impact vs control restaurants",
+                "showTitle": true,
+                "description": "Difference-in-differences effect by rollout wave",
+                "showDescription": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "waste-by-adoption",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_adoption",
+                  "fields": [
+                    {
+                      "name": "adoption_tier",
+                      "expression": "`adoption_tier`"
+                    },
+                    {
+                      "name": "reduction_vs_control",
+                      "expression": "`reduction_vs_control`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "filters": [
+                    {
+                      "expression": "`metric` = 'Chicken waste'"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "adoption_tier",
+                  "displayName": "AI adoption tier",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "custom-order",
+                      "orderedValues": [
+                        "Low (<45%)",
+                        "Medium (45-70%)",
+                        "High (70%+)"
+                      ]
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "reduction_vs_control",
+                  "displayName": "Reduction vs control",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "adoption_tier",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Low (<45%)",
+                        "color": "#D55E00"
+                      },
+                      {
+                        "value": "Medium (45-70%)",
+                        "color": "#E69F00"
+                      },
+                      {
+                        "value": "High (70%+)",
+                        "color": "#009E73"
+                      }
+                    ]
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "title": "Waste reduction by adoption",
+                "showTitle": true,
+                "description": "Average across waves, vs control",
+                "showDescription": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "dt-by-adoption",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_adoption",
+                  "fields": [
+                    {
+                      "name": "adoption_tier",
+                      "expression": "`adoption_tier`"
+                    },
+                    {
+                      "name": "reduction_vs_control",
+                      "expression": "`reduction_vs_control`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "filters": [
+                    {
+                      "expression": "`metric` = 'Drive-thru time'"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "adoption_tier",
+                  "displayName": "AI adoption tier",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "custom-order",
+                      "orderedValues": [
+                        "Low (<45%)",
+                        "Medium (45-70%)",
+                        "High (70%+)"
+                      ]
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "reduction_vs_control",
+                  "displayName": "Reduction vs control",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "adoption_tier",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Low (<45%)",
+                        "color": "#D55E00"
+                      },
+                      {
+                        "value": "Medium (45-70%)",
+                        "color": "#E69F00"
+                      },
+                      {
+                        "value": "High (70%+)",
+                        "color": "#009E73"
+                      }
+                    ]
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              },
+              "frame": {
+                "title": "Drive-thru time reduction by adoption",
+                "showTitle": true,
+                "description": "Average across waves, vs control",
+                "showDescription": true
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 5,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "trend-dt",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_trend",
+                  "fields": [
+                    {
+                      "name": "business_week",
+                      "expression": "`business_week`"
+                    },
+                    {
+                      "name": "ai_status",
+                      "expression": "`ai_status`"
+                    },
+                    {
+                      "name": "avg_dt_service_seconds",
+                      "expression": "`avg_dt_service_seconds`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "business_week",
+                  "displayName": "Week",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg_dt_service_seconds",
+                  "displayName": "Average drive-thru time (seconds)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "ai_status",
+                  "displayName": "AI status",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "AI Live",
+                        "color": "#0072B2"
+                      },
+                      {
+                        "value": "Pre-AI",
+                        "color": "#8C8C8C"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "title": "Average drive-thru time (seconds)",
+                "showTitle": true,
+                "description": "Weekly, AI-live vs pre-AI restaurants",
+                "showDescription": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "trend-waste",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_trend",
+                  "fields": [
+                    {
+                      "name": "business_week",
+                      "expression": "`business_week`"
+                    },
+                    {
+                      "name": "ai_status",
+                      "expression": "`ai_status`"
+                    },
+                    {
+                      "name": "chicken_waste_pct",
+                      "expression": "`chicken_waste_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "business_week",
+                  "displayName": "Week",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "chicken_waste_pct",
+                  "displayName": "Chicken waste (% of chicken cooked)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "ai_status",
+                  "displayName": "AI status",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "AI Live",
+                        "color": "#0072B2"
+                      },
+                      {
+                        "value": "Pre-AI",
+                        "color": "#8C8C8C"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "title": "Chicken waste (% of chicken cooked)",
+                "showTitle": true,
+                "description": "Weekly, AI-live vs pre-AI restaurants",
+                "showDescription": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 10,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "where-to-act",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_groups",
+                  "fields": [
+                    {
+                      "name": "franchise_group",
+                      "expression": "`franchise_group`"
+                    },
+                    {
+                      "name": "restaurants",
+                      "expression": "`restaurants`"
+                    },
+                    {
+                      "name": "low_adoption_restaurants",
+                      "expression": "`low_adoption_restaurants`"
+                    },
+                    {
+                      "name": "ai_adoption_rate",
+                      "expression": "`ai_adoption_rate`"
+                    },
+                    {
+                      "name": "waste_opportunity_usd",
+                      "expression": "`waste_opportunity_usd`"
+                    },
+                    {
+                      "name": "recommended_action",
+                      "expression": "`recommended_action`"
+                    },
+                    {
+                      "name": "briefing",
+                      "expression": "`briefing`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "franchise_group",
+                    "displayName": "Franchise group"
+                  },
+                  {
+                    "fieldName": "restaurants",
+                    "displayName": "AI-live restaurants"
+                  },
+                  {
+                    "fieldName": "low_adoption_restaurants",
+                    "displayName": "Low adoption"
+                  },
+                  {
+                    "fieldName": "ai_adoption_rate",
+                    "displayName": "AI adoption",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "waste_opportunity_usd",
+                    "displayName": "Annual waste opportunity",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 2
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "recommended_action",
+                    "displayName": "Recommended action"
+                  },
+                  {
+                    "fieldName": "briefing",
+                    "displayName": "AI briefing"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Where to act: franchise groups with low-adoption restaurants",
+                "showTitle": true,
+                "description": "Recommended action is written in SQL; the briefing summary is AI-written from the same numbers",
+                "showDescription": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 15,
+            "width": 12,
+            "height": 8
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#F7F8FA",
+        "dark": "#1F272D"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "widgetBorderColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "fontColor": {
+        "light": "#11171C",
+        "dark": "#E8ECF0"
+      },
+      "selectionColor": {
+        "light": "#2272B4",
+        "dark": "#8ACAFF"
+      },
+      "visualizationColors": [
+        "#0072B2",
+        "#E69F00",
+        "#009E73",
+        "#CC79A7",
+        "#D55E00",
+        "#56B4E9",
+        "#8C8C8C"
+      ],
+      "widgetHeaderAlignment": "LEFT"
+    },
+    "genieSpace": {
+      "isEnabled": true,
+      "overrideId": "01f1f41c4feb183ab176eb37eea0603c",
+      "enablementMode": "ENABLED"
+    }
+  }
+}

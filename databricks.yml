@@ -12,13 +12,24 @@ variables:
     description: Schema for the demo objects
     default: restaurant_ai_demo
   warehouse_id:
-    description: SQL warehouse for the Genie Agent (blank = first serverless warehouse found)
-    default: ""
+    description: >
+      SQL warehouse for the Genie Agent and the dashboard. Looked up by name (Free Edition's default warehouse);
+      pass --var warehouse_id=<id> to use another.
+    lookup:
+      warehouse: "Serverless Starter Warehouse"
   model_endpoint:
     description: Pay-per-token chat endpoint for the AI briefings (see Serving for what your workspace offers)
     default: databricks-meta-llama-3-3-70b-instruct
 
 resources:
+  dashboards:
+    ai_rollout_executive_view:
+      display_name: "Restaurant AI Rollout: Executive View (concept demo)"
+      file_path: ./dashboards/ai_rollout_exec.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${var.schema}
+
   jobs:
     ai_rollout_intelligence:
       name: "Restaurant AI Rollout Intelligence (concept demo)"
