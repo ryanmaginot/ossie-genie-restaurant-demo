@@ -34,7 +34,10 @@ WITH g AS (
 SELECT g.*,
   ai_query('{ep}',
     CONCAT(
-      'Write a 3-sentence weekly briefing addressed to the business leader of one franchise group. ',
+      CASE WHEN franchise_group = 'Company Operated'
+           THEN 'Write a 3-sentence weekly briefing addressed to the leader of the company-operated restaurants. Call them "Company-operated restaurants"; they are not a franchise group, so never use the words franchise group. '
+           ELSE 'Write a 3-sentence weekly briefing addressed to the business leader of one franchise group. '
+      END,
       'Rules: use only the numbers below, written exactly as given, and do not invent any. ',
       'All numbers are averages for the last 28 days; you have no earlier figures, so do not describe ',
       'changes, trends, improvements or causes. ',
@@ -46,7 +49,7 @@ SELECT g.*,
            ELSE 'no restaurants have low adoption, so recommend sharing the practices of this group with lower-adoption groups; do not mention a waste opportunity.'
       END,
       ' No greeting, sign-off or headings.\n\n',
-      'Franchise group: ', franchise_group,
+      CASE WHEN franchise_group = 'Company Operated' THEN 'Restaurants: Company-operated' ELSE CONCAT('Franchise group: ', franchise_group) END,
       '\nAI-live restaurants: ', restaurants,
       '\nAI adoption: ', adoption_pct, '%',
       '\nCook forecast accuracy: ', cook_accuracy_pct, '%',
