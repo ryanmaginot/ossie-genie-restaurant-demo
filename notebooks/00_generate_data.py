@@ -27,7 +27,10 @@ spark.sql(f"CREATE SCHEMA IF NOT EXISTS {catalog}.{schema} COMMENT 'Restaurant A
 from pyspark.sql import functions as F
 from pyspark.sql.types import DoubleType, FloatType
 
-spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")
+try:  # serverless already uses Arrow and rejects setting this config
+    spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")
+except Exception:
+    pass
 dim, fact, promos = generate(seed=42)
 
 
