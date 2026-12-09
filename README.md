@@ -53,7 +53,7 @@ Before sharing publicly, also run the official validator from `github.com/apache
 
 * **Adoption drives value:** high-adoption restaurants (70%+) get about 2x the waste and speed benefit of low-adoption ones (<45%).
 * **75 AI-live restaurants are low-adoption**, concentrated in Franchise Groups 05, 20, 08 and 11, with about $0.7M a year in waste opportunity against high adopters.
-* **The naive comparison misleads:** AI-live stores comp at +10.2% versus +6.6% for pre-AI stores. Controlling for wave timing, the sales lift is about 2–3%.
+* **The naive comparison misleads:** in 2026, AI-live restaurant-days comp at +8.3% versus +4.1% for pre-AI days, a 4.2-point gap. Controlling for wave timing, the sales lift is about 2–3%.
 
 ## 5-minute demo script
 
