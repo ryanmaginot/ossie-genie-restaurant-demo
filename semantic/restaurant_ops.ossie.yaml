@@ -149,6 +149,11 @@ datasets:
         datatype: Decimal
         description: Average daily net sales per restaurant (daily AUV).
         ai_context: {synonyms: ["average daily sales", "daily AUV", "sales per store per day"]}
+      - name: transactions_per_restaurant_day
+        expression: {sql: "SUM(transactions) / NULLIF(COUNT(1), 0)"}
+        datatype: Decimal
+        description: Average daily transactions per restaurant.
+        ai_context: {synonyms: ["daily traffic per store", "transactions per store per day"]}
       # --- drive-thru & voice AI ---
       - name: total_dt_cars
         expression: {sql: "SUM(dt_cars)"}
@@ -188,6 +193,11 @@ datasets:
         expression: {sql: "SUM(chicken_waste_cost)"}
         datatype: Decimal
         ai_context: {synonyms: ["waste dollars", "waste cost"]}
+      - name: chicken_waste_cost_per_restaurant_day
+        expression: {sql: "SUM(chicken_waste_cost) / NULLIF(COUNT(1), 0)"}
+        datatype: Decimal
+        description: Average daily cost of discarded chicken per restaurant.
+        ai_context: {synonyms: ["daily waste cost per store", "waste dollars per store per day"]}
       - name: stockout_minutes_per_restaurant_day
         expression: {sql: "SUM(stockout_minutes) / NULLIF(COUNT(1), 0)"}
         datatype: Decimal
@@ -314,9 +324,10 @@ nonportable_extensions:
       metric_view_name: mv_restaurant_ops
       join_aliases: {restaurants: dim_restaurant}
       formats:
-        currency: [total_net_sales, average_check, sales_per_restaurant_day, total_chicken_waste_cost, sales_per_labor_hour]
+        currency: [total_net_sales, average_check, sales_per_restaurant_day, total_chicken_waste_cost,
+                   chicken_waste_cost_per_restaurant_day, sales_per_labor_hour]
         percentage: [comp_sales_growth, comp_transaction_growth, digital_sales_mix, dt_under_target_rate,
                      voice_ai_containment_rate, cook_forecast_accuracy, chicken_waste_pct, labor_pct_of_sales,
                      refund_rate, osat_top_box_pct, coach_action_rate, rec_order_acceptance_rate, ai_adoption_rate]
         number: [total_transactions, total_dt_cars, total_voice_ai_orders, restaurant_days, restaurant_count,
-                 avg_dt_service_seconds, stockout_minutes_per_restaurant_day]
+                 avg_dt_service_seconds, stockout_minutes_per_restaurant_day, transactions_per_restaurant_day]

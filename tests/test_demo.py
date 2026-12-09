@@ -54,6 +54,44 @@ for k, v in checks.items():
             assert abs(a - b) < 1e-9, (k, st, a, b)
 print(sq[["total_net_sales", "comp_sales_growth", "avg_dt_service_seconds", "cook_forecast_accuracy", "chicken_waste_pct", "ai_adoption_rate", "restaurant_count"]].round(4).T)
 
+# Gold tables are built only from certified measures (no formulas of their own)
+from restaurant_demo import gold
+from restaurant_demo.measures import compiled_measure_query
+gold_src = (ROOT / "src/restaurant_demo/gold.py").read_text()
+raw_cols = set(fact.columns) - {"restaurant_id", "business_date"}
+leaks = sorted(c for c in raw_cols if re.search(rf"[\"']{re.escape(c)}[\"']", gold_src))
+assert not leaks, f"gold.py references raw fact columns (define metrics in the Ossie file instead): {leaks}"
+mv_measures = {m["name"] for m in mv["measures"]}
+missing = (set(gold.METRICS) | set(gold.SCORECARD_MEASURES.values()) | {"ai_adoption_rate"}) - mv_measures
+assert not missing, f"gold.py asks for measures the metric view does not define: {sorted(missing)}"
+
+query = compiled_measure_query(mv, lambda q: pd.read_sql(q, con), "fact", {"dim_restaurant": "dim"})
+data_end = pd.to_datetime(fact.business_date).max()
+did = gold.ai_impact_did(query, dim, data_end)
+sc = gold.restaurant_scorecard(query, dim, data_end)
+
+def did_row(wave, metric, tier="All treated restaurants"):
+    r = did[(did.ai_rollout_wave == wave) & (did.metric_name == metric) & (did.adoption_tier == tier)]
+    assert len(r) == 1, (wave, metric, tier)
+    return r.iloc[0]
+# headline numbers (seed 42) must not move when the source of truth moves to the metric view
+assert abs(did_row("Wave 1", "avg_dt_service_seconds").did_effect - (-18.7006)) < 1e-3
+assert round(did_row("Wave 2", "chicken_waste_pct").did_effect_pct_of_baseline * 100, 1) == -45.6
+assert abs(did_row("Wave 1", "cook_forecast_accuracy").did_effect - 0.06446) < 1e-4
+assert [round(did_row(w, "sales_per_restaurant_day").did_effect_pct_of_baseline * 100, 1)
+        for w in ("Wave 1", "Wave 2", "Wave 3")] == [1.8, 3.2, 2.5]
+waste_by_tier = did[did.metric_name == "chicken_waste_pct"].groupby("adoption_tier").did_effect_pct_of_baseline.mean()
+assert [round(waste_by_tier[t] * 100, 1) for t in ("Low adoption (<45%)", "Medium adoption (45-70%)", "High adoption (70%+)")] \
+    == [-19.2, -40.0, -50.2]
+low = sc[sc.adoption_tier == "Low adoption (<45%)"]
+assert len(low) == 75 and abs(low.est_annual_waste_opportunity_usd.sum() - 712406) <= 5, (len(low), low.est_annual_waste_opportunity_usd.sum())
+# scorecard KPIs equal the metric view queried directly for one restaurant
+r0 = sc.dropna(subset=["ai_adoption_rate"]).iloc[0]
+w0 = (data_end - pd.Timedelta(days=27), data_end)
+direct = query(["ai_adoption_rate", "chicken_waste_pct"], date_range=w0, restaurant_ids=[r0.restaurant_id]).iloc[0]
+assert abs(direct.ai_adoption_rate - r0.ai_adoption_rate) < 1e-12 and abs(direct.chicken_waste_pct - r0.chicken_waste_pct) < 1e-12
+print(f"gold on metric view: {len(did)} DiD rows, {len(sc)} scorecard rows, {len(low)} low-adoption restaurants")
+
 # Genie payload rules
 sp = build(ctx, "c", "s")
 hexid = re.compile(r"^[0-9a-f]{32}$")

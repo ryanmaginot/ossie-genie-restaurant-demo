@@ -1,6 +1,12 @@
 """
-Gold analysis tables for the AI rollout. Runs on pandas so the same code is unit-testable
-locally and runs in a Databricks notebook (fact table is ~280K rows).
+Gold analysis tables for the AI rollout, built on the certified metric view.
+
+Every metric value comes from the metric view compiled from the Ossie model
+(semantic/restaurant_ops.ossie.yaml), requested by measure name through a measure query
+(see measures.py). This module adds only analysis logic: rollout windows, treated and
+control groups, the difference-in-differences arithmetic, adoption tiers and actions.
+It defines no metric formulas, so a change to a definition in the Ossie file flows
+through to these tables. tests/test_demo.py fails if a formula creeps back in.
 
 gold_ai_impact_did
     Difference-in-differences for every rollout wave and AI adoption tier:
@@ -8,7 +14,7 @@ gold_ai_impact_did
     Pre  = the 8 weeks before the wave's first go-live.
     Post = weeks 5-12 after the wave's last go-live (skips the 4-week ramp).
     Control = restaurants not live on AI at any point before the post window ends.
-    Adoption tier = the restaurant's blended AI adoption rate in the post window.
+    Adoption tier = the restaurant's AI adoption rate (certified measure) in the post window.
 
 gold_restaurant_ai_scorecard
     One row per restaurant for the last 28 days: adoption, key KPIs, and a
@@ -19,23 +25,37 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-# metric -> (numerator column, denominator column or None for per-restaurant-day, better direction)
-METRICS = {
-    "avg_dt_service_seconds": ("dt_service_seconds_total", "dt_cars", "lower"),
-    "cook_forecast_accuracy": ("_fcst_hit", "chicken_demand_pieces", "higher"),
-    "chicken_waste_pct": ("chicken_waste_pieces", "cook_plan_pieces", "lower"),
-    "refund_rate": ("refund_orders", "transactions", "lower"),
-    "labor_pct_of_sales": ("labor_cost", "net_sales", "lower"),
-    "osat_top_box_pct": ("osat_top_box", "osat_surveys", "higher"),
-    "transactions_per_restaurant_day": ("transactions", None, "higher"),
-    "net_sales_per_restaurant_day": ("net_sales", None, "higher"),
-    "chicken_waste_cost_per_restaurant_day": ("chicken_waste_cost", None, "lower"),
-    "stockout_minutes_per_restaurant_day": ("stockout_minutes", None, "lower"),
-}
-# metrics where a per-restaurant-day DiD converts directly into annual dollars
-ANNUAL_USD = {"net_sales_per_restaurant_day": 1, "chicken_waste_cost_per_restaurant_day": -1}
+from .measures import MeasureQuery
 
-SUM_COLS = sorted({c for n, d, _ in METRICS.values() for c in (n, d) if c} | {"_rd"})
+# Certified measure (metric view name) -> which direction is better.
+METRICS = {
+    "avg_dt_service_seconds": "lower",
+    "cook_forecast_accuracy": "higher",
+    "chicken_waste_pct": "lower",
+    "refund_rate": "lower",
+    "labor_pct_of_sales": "lower",
+    "osat_top_box_pct": "higher",
+    "transactions_per_restaurant_day": "higher",
+    "sales_per_restaurant_day": "higher",
+    "chicken_waste_cost_per_restaurant_day": "lower",
+    "stockout_minutes_per_restaurant_day": "lower",
+}
+# Per-restaurant-day measures whose DiD converts directly into annual dollars (sign: + is value gained).
+ANNUAL_USD = {"sales_per_restaurant_day": 1, "chicken_waste_cost_per_restaurant_day": -1}
+
+# Scorecard column -> certified measure.
+SCORECARD_MEASURES = {
+    "net_sales_28d": "total_net_sales",
+    "comp_sales_growth_28d": "comp_sales_growth",
+    "avg_dt_service_seconds": "avg_dt_service_seconds",
+    "cook_forecast_accuracy": "cook_forecast_accuracy",
+    "chicken_waste_pct": "chicken_waste_pct",
+    "chicken_waste_cost_28d": "total_chicken_waste_cost",
+    "labor_pct_of_sales": "labor_pct_of_sales",
+    "osat_top_box_pct": "osat_top_box_pct",
+    "ai_adoption_rate": "ai_adoption_rate",
+    "days_in_window": "restaurant_days",
+}
 
 
 def _tier(rate: float) -> str:
@@ -44,21 +64,15 @@ def _tier(rate: float) -> str:
     return "High adoption (70%+)" if rate >= 0.70 else ("Medium adoption (45-70%)" if rate >= 0.45 else "Low adoption (<45%)")
 
 
-def _metric_values(sums: pd.DataFrame) -> pd.DataFrame:
-    out = {}
-    for m, (num, den, _) in METRICS.items():
-        out[m] = sums[num] / (sums[den] if den else sums["_rd"])
-    return pd.DataFrame(out)
-
-
-def ai_impact_did(fact: pd.DataFrame, dim: pd.DataFrame) -> pd.DataFrame:
-    f = fact.copy()
-    f["business_date"] = pd.to_datetime(f["business_date"])
-    f["_fcst_hit"] = f["chicken_demand_pieces"] - f["cook_plan_abs_error_pieces"]
-    f["_rd"] = 1
+def ai_impact_did(query: MeasureQuery, dim: pd.DataFrame, data_end) -> pd.DataFrame:
     d = dim.copy()
     d["ai_go_live_date"] = pd.to_datetime(d["ai_go_live_date"])
-    data_end = f["business_date"].max()
+    data_end = pd.Timestamp(data_end)
+    metrics = list(METRICS)
+
+    def values(ids, window) -> pd.Series:
+        return query(metrics, date_range=window, restaurant_ids=ids).iloc[0][metrics]
+
     rows = []
     for wave, g in d[d["ai_rollout_wave"] != "Not Yet Live"].groupby("ai_rollout_wave"):
         first, last = g["ai_go_live_date"].min(), g["ai_go_live_date"].max()
@@ -68,43 +82,33 @@ def ai_impact_did(fact: pd.DataFrame, dim: pd.DataFrame) -> pd.DataFrame:
             continue
         treated = set(g["restaurant_id"])
         control = set(d.loc[d["ai_go_live_date"].isna() | (d["ai_go_live_date"] > post[1]), "restaurant_id"])
-        in_pre = f["business_date"].between(*pre)
-        in_post = f["business_date"].between(*post)
-        sub = f[(in_pre | in_post) & f["restaurant_id"].isin(treated | control)].copy()
-        sub["period"] = np.where(sub["business_date"] <= pre[1], "pre", "post")
 
-        # adoption tier from the post window
-        tp = sub[(sub["period"] == "post") & sub["restaurant_id"].isin(treated)].groupby("restaurant_id")[
-            ["coach_recs_actioned", "rec_order_lines_accepted", "coach_recs_shown", "rec_order_lines_suggested"]].sum()
-        rate = (tp["coach_recs_actioned"] + tp["rec_order_lines_accepted"]) / (tp["coach_recs_shown"] + tp["rec_order_lines_suggested"])
+        # adoption tier from each treated restaurant's adoption rate in the post window
+        rate = query(["ai_adoption_rate"], group_by=["restaurant_id"], date_range=post,
+                     restaurant_ids=treated).set_index("restaurant_id")["ai_adoption_rate"]
+        rate = rate.reindex(sorted(treated))
         tier = rate.map(_tier)
-        sub["tier"] = sub["restaurant_id"].map(tier).fillna("Control")
-        sub.loc[sub["restaurant_id"].isin(control), "tier"] = "Control"
 
-        ctrl = sub[sub["tier"] == "Control"].groupby("period")[SUM_COLS].sum()
-        cv = _metric_values(ctrl)
-        groups = {"All treated restaurants": sub[sub["tier"] != "Control"]}
+        c_pre, c_post = values(control, pre), values(control, post)
+        groups = {"All treated restaurants": treated}
         for t in sorted(tier.unique()):
-            groups[t] = sub[sub["tier"] == t]
-        for label, s in groups.items():
-            tv = _metric_values(s.groupby("period")[SUM_COLS].sum())
-            n_t = s["restaurant_id"].nunique()
-            adopt = rate[rate.index.isin(s["restaurant_id"])]
-            for m, (_, _, better) in METRICS.items():
-                t_pre, t_post = tv.loc["pre", m], tv.loc["post", m]
-                c_pre, c_post = cv.loc["pre", m], cv.loc["post", m]
-                did = (t_post - t_pre) - (c_post - c_pre)
+            groups[t] = set(tier.index[tier == t])
+        for label, ids in groups.items():
+            t_pre, t_post = values(ids, pre), values(ids, post)
+            adopt = rate[rate.index.isin(ids)]
+            for m, better in METRICS.items():
+                did = (t_post[m] - t_pre[m]) - (c_post[m] - c_pre[m])
                 improved = did < 0 if better == "lower" else did > 0
                 rows.append({
                     "ai_rollout_wave": wave, "adoption_tier": label, "metric_name": m,
                     "better_direction": better,
-                    "treated_pre": t_pre, "treated_post": t_post,
-                    "control_pre": c_pre, "control_post": c_post,
+                    "treated_pre": t_pre[m], "treated_post": t_post[m],
+                    "control_pre": c_pre[m], "control_post": c_post[m],
                     "did_effect": did,
-                    "did_effect_pct_of_baseline": did / t_pre if t_pre else np.nan,
+                    "did_effect_pct_of_baseline": did / t_pre[m] if t_pre[m] else np.nan,
                     "is_improvement": bool(improved),
                     "est_annual_value_usd_per_restaurant": (ANNUAL_USD[m] * did * 365) if m in ANNUAL_USD else np.nan,
-                    "treated_restaurants": n_t,
+                    "treated_restaurants": len(ids),
                     "control_restaurants": len(control),
                     "avg_treated_adoption_rate": float(adopt.mean()) if len(adopt) else np.nan,
                     "pre_start": pre[0].date(), "pre_end": pre[1].date(),
@@ -114,26 +118,12 @@ def ai_impact_did(fact: pd.DataFrame, dim: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def restaurant_scorecard(fact: pd.DataFrame, dim: pd.DataFrame, days: int = 28) -> pd.DataFrame:
-    f = fact.copy()
-    f["business_date"] = pd.to_datetime(f["business_date"])
-    end = f["business_date"].max()
-    w = f[f["business_date"] > end - pd.Timedelta(days=days)]
-    s = w.groupby("restaurant_id").sum(numeric_only=True)
-    n = w.groupby("restaurant_id").size()
-    sc = pd.DataFrame({
-        "net_sales_28d": s["net_sales"],
-        "comp_sales_growth_28d": s["net_sales"].where(s["ly_net_sales"] > 0) / s["ly_net_sales"].replace(0, np.nan) - 1,
-        "avg_dt_service_seconds": s["dt_service_seconds_total"] / s["dt_cars"].replace(0, np.nan),
-        "cook_forecast_accuracy": 1 - s["cook_plan_abs_error_pieces"] / s["chicken_demand_pieces"],
-        "chicken_waste_pct": s["chicken_waste_pieces"] / s["cook_plan_pieces"],
-        "chicken_waste_cost_28d": s["chicken_waste_cost"],
-        "labor_pct_of_sales": s["labor_cost"] / s["net_sales"],
-        "osat_top_box_pct": s["osat_top_box"] / s["osat_surveys"].replace(0, np.nan),
-        "ai_adoption_rate": (s["coach_recs_actioned"] + s["rec_order_lines_accepted"])
-        / (s["coach_recs_shown"] + s["rec_order_lines_suggested"]).replace(0, np.nan),
-        "days_in_window": n,
-    }).reset_index()
+def restaurant_scorecard(query: MeasureQuery, dim: pd.DataFrame, data_end, days: int = 28) -> pd.DataFrame:
+    end = pd.Timestamp(data_end)
+    window = (end - pd.Timedelta(days=days - 1), end)
+    m = query(list(SCORECARD_MEASURES.values()), group_by=["restaurant_id"], date_range=window)
+    sc = m.rename(columns={v: k for k, v in SCORECARD_MEASURES.items()})[["restaurant_id", *SCORECARD_MEASURES]]
+    sc["days_in_window"] = sc["days_in_window"].astype("Int64")
     sc = dim.merge(sc, on="restaurant_id", how="left")
 
     live = sc["ai_rollout_wave"] != "Not Yet Live"

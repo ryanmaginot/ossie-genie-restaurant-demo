@@ -8,7 +8,7 @@
  Apache Ossie YAML (Git)          Unity Catalog                         Insight experiences
  ─────────────────────────        ─────────────────────────────         ───────────────────────────────
  restaurant_ops.ossie.yaml ─────► mv_restaurant_ops (metric view) ─────► Genie Agent (NL, Teams-ready)
- 25 certified metrics,  compile   17 dims · 25 measures · synonyms   ─► AI/BI dashboards, Power BI, Excel
+ 27 certified metrics,  compile   17 dims · 27 measures · synonyms   ─► AI/BI dashboards, Power BI, Excel
  synonyms, AI instructions        ▲                                  ─► ai_query franchise briefings
                                   │ fact_restaurant_day · dim_restaurant
                                   └ gold_ai_impact_did · gold_restaurant_ai_scorecard (impact + action)
@@ -40,7 +40,12 @@ Or import the folder into a Git folder and run `notebooks/00` → `04` in order 
 If your workspace serves a different one, pass `--var model_endpoint=<name>` at deploy time.
 
 Local checks (no Databricks needed): `python tests/test_demo.py`. This runs every compiled measure as SQL against the
-synthetic data, cross-checks the math in pandas, and validates the Genie payload rules.
+synthetic data, cross-checks the math in pandas, builds the gold tables from the compiled measures and checks the
+headline numbers, fails if `gold.py` defines a metric formula of its own, and validates the Genie payload rules.
+
+**One source of truth all the way down:** the gold impact and scorecard tables read every metric value from the
+metric view with `MEASURE()`; `gold.py` adds only rollout windows, control groups, the DiD arithmetic and actions.
+Change a definition in the Ossie file and the metric view, Genie, the gold tables and the dashboard all move together.
 Before sharing publicly, also run the official validator from `github.com/apache/ossie` against the Ossie file.
 
 ## What the synthetic data says (seed 42)
@@ -49,7 +54,7 @@ Before sharing publicly, also run the official validator from `github.com/apache
 |---|---|---|---|
 | Drive-thru time | −7.2% | −7.2% | −4.9% |
 | Chicken waste % | −36% | −46% | −36% |
-| Cook forecast accuracy | +6.5 pts | +8.6 pts | +7.2 pts |
+| Cook forecast accuracy | +6.4 pts | +8.6 pts | +7.2 pts |
 | Sales per restaurant-day | +1.8% | +3.2% | +2.5% |
 
 * **Adoption drives value:** high-adoption restaurants (70%+) get about 2x the waste and speed benefit of low-adoption ones (<45%).
@@ -71,7 +76,8 @@ Before sharing publicly, also run the official validator from `github.com/apache
 semantic/restaurant_ops.ossie.yaml   certified definitions (source of truth)
 src/restaurant_demo/datagen.py                  synthetic restaurants, rollout waves, daily facts
 src/restaurant_demo/ossie_to_metric_view.py     Ossie → UC metric view compiler + Genie context
-src/restaurant_demo/gold.py                     DiD impact + restaurant scorecard
+src/restaurant_demo/measures.py                 reads certified measures from the metric view (MEASURE())
+src/restaurant_demo/gold.py                     DiD impact + restaurant scorecard, built only on certified measures
 src/restaurant_demo/genie_space.py              Genie Agent definition (instructions, trusted SQL, benchmarks)
 notebooks/00-04                          Databricks notebooks
 databricks.yml                           bundle with a 5-task job

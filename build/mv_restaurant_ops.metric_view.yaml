@@ -1,7 +1,7 @@
 version: 1.1
 source: workspace.restaurant_ai_demo.fact_restaurant_day
-comment: Certified restaurant performance metrics for US company and franchise restaurants, including the operational KPIs used to measure the AI suite rollout (AI cook projections, recommended
-  ordering, AI Coach, AI kitchen display, voice AI).
+comment: Certified restaurant performance metrics for US company and franchise restaurants, including the operational KPIs used to measure the AI suite rollout (AI cook projections, recommended ordering,
+  AI Coach, AI kitchen display, voice AI).
 joins:
 - name: dim_restaurant
   source: workspace.restaurant_ai_demo.dim_restaurant
@@ -215,6 +215,18 @@ measures:
     decimal_places:
       type: max
       places: 2
+- name: transactions_per_restaurant_day
+  expr: SUM(source.transactions) / NULLIF(COUNT(1), 0)
+  display_name: Transactions Per Restaurant Day
+  comment: Average daily transactions per restaurant.
+  synonyms:
+  - daily traffic per store
+  - transactions per store per day
+  format:
+    type: number
+    decimal_places:
+      type: max
+      places: 0
 - name: total_dt_cars
   expr: SUM(source.dt_cars)
   display_name: Total DT Cars
@@ -312,6 +324,19 @@ measures:
   synonyms:
   - waste dollars
   - waste cost
+  format:
+    type: currency
+    currency_code: USD
+    decimal_places:
+      type: max
+      places: 2
+- name: chicken_waste_cost_per_restaurant_day
+  expr: SUM(source.chicken_waste_cost) / NULLIF(COUNT(1), 0)
+  display_name: Chicken Waste Cost Per Restaurant Day
+  comment: Average daily cost of discarded chicken per restaurant.
+  synonyms:
+  - daily waste cost per store
+  - waste dollars per store per day
   format:
     type: currency
     currency_code: USD

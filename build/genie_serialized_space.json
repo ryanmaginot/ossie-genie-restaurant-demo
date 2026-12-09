@@ -222,7 +222,7 @@
           "How much more value do high-adoption restaurants get from AI than low-adoption restaurants?"
         ],
         "sql": [
-          "SELECT ai_rollout_wave, adoption_tier, metric_name, did_effect_pct_of_baseline, est_annual_value_usd_per_restaurant, treated_restaurants, avg_treated_adoption_rate\nFROM workspace.restaurant_ai_demo.gold_ai_impact_did\nWHERE adoption_tier IN ('High adoption (70%+)', 'Low adoption (<45%)')\n  AND metric_name IN ('chicken_waste_pct', 'avg_dt_service_seconds', 'cook_forecast_accuracy', 'net_sales_per_restaurant_day', 'chicken_waste_cost_per_restaurant_day')\nORDER BY metric_name, ai_rollout_wave, adoption_tier"
+          "SELECT ai_rollout_wave, adoption_tier, metric_name, did_effect_pct_of_baseline, est_annual_value_usd_per_restaurant, treated_restaurants, avg_treated_adoption_rate\nFROM workspace.restaurant_ai_demo.gold_ai_impact_did\nWHERE adoption_tier IN ('High adoption (70%+)', 'Low adoption (<45%)')\n  AND metric_name IN ('chicken_waste_pct', 'avg_dt_service_seconds', 'cook_forecast_accuracy', 'sales_per_restaurant_day', 'chicken_waste_cost_per_restaurant_day')\nORDER BY metric_name, ai_rollout_wave, adoption_tier"
         ]
       },
       {
@@ -294,7 +294,7 @@
           {
             "format": "SQL",
             "content": [
-              "SELECT ai_rollout_wave, adoption_tier, metric_name, did_effect_pct_of_baseline, est_annual_value_usd_per_restaurant, treated_restaurants, avg_treated_adoption_rate\nFROM workspace.restaurant_ai_demo.gold_ai_impact_did\nWHERE adoption_tier IN ('High adoption (70%+)', 'Low adoption (<45%)')\n  AND metric_name IN ('chicken_waste_pct', 'avg_dt_service_seconds', 'cook_forecast_accuracy', 'net_sales_per_restaurant_day', 'chicken_waste_cost_per_restaurant_day')\nORDER BY metric_name, ai_rollout_wave, adoption_tier"
+              "SELECT ai_rollout_wave, adoption_tier, metric_name, did_effect_pct_of_baseline, est_annual_value_usd_per_restaurant, treated_restaurants, avg_treated_adoption_rate\nFROM workspace.restaurant_ai_demo.gold_ai_impact_did\nWHERE adoption_tier IN ('High adoption (70%+)', 'Low adoption (<45%)')\n  AND metric_name IN ('chicken_waste_pct', 'avg_dt_service_seconds', 'cook_forecast_accuracy', 'sales_per_restaurant_day', 'chicken_waste_cost_per_restaurant_day')\nORDER BY metric_name, ai_rollout_wave, adoption_tier"
             ]
           }
         ]

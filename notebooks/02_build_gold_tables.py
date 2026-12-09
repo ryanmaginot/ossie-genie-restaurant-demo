@@ -8,19 +8,27 @@
 # MAGIC
 # MAGIC `gold_restaurant_ai_scorecard` turns that into action: one row per restaurant, last 28 days, with a recommended next step.
 # MAGIC Impact is a non-additive, fixed-definition analysis, so it is materialized as a governed table rather than a metric view.
+# MAGIC
+# MAGIC **Every metric value comes from the certified metric view** (`MEASURE()` on `mv_restaurant_ops`, compiled from the
+# MAGIC Ossie file in notebook 01). The gold code adds only windows, groups, the DiD arithmetic and actions; it defines no
+# MAGIC metric formulas, so a definition change in the Ossie file flows through to these tables.
 
 # COMMAND ----------
 
 dbutils.widgets.text("catalog", "workspace")
 dbutils.widgets.text("schema", "restaurant_ai_demo")
+dbutils.widgets.text("metric_view", "mv_restaurant_ops")
 catalog, schema = dbutils.widgets.get("catalog"), dbutils.widgets.get("schema")
+mv_fqn = f"{catalog}.{schema}.{dbutils.widgets.get('metric_view')}"
 
 import os, sys
 sys.path.insert(0, os.path.abspath("../src"))
 from restaurant_demo.gold import ai_impact_did, restaurant_scorecard
+from restaurant_demo.measures import spark_measure_query
 
-fact = spark.table(f"{catalog}.{schema}.fact_restaurant_day").toPandas()
+query = spark_measure_query(spark, mv_fqn)
 dim = spark.table(f"{catalog}.{schema}.dim_restaurant").toPandas()
+data_end = spark.sql(f"SELECT MAX(business_date) FROM {catalog}.{schema}.fact_restaurant_day").first()[0]
 
 # COMMAND ----------
 
@@ -36,12 +44,14 @@ def save(pdf, name, comment):
     sdf.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{catalog}.{schema}.{name}")
     spark.sql(f"COMMENT ON TABLE {catalog}.{schema}.{name} IS '{comment}'")
 
-did = ai_impact_did(fact, dim)
+did = ai_impact_did(query, dim, data_end)
 save(did, "gold_ai_impact_did",
-     "AI rollout impact by wave and adoption tier: difference-in-differences vs not-yet-live control restaurants.")
-sc = restaurant_scorecard(fact, dim)
+     "AI rollout impact by wave and adoption tier: difference-in-differences vs not-yet-live control restaurants. "
+     "Metric values come from the certified metric view.")
+sc = restaurant_scorecard(query, dim, data_end)
 save(sc, "gold_restaurant_ai_scorecard",
-     "Restaurant AI scorecard, last 28 days: adoption tier, KPIs, waste opportunity and recommended action.")
+     "Restaurant AI scorecard, last 28 days: adoption tier, KPIs, waste opportunity and recommended action. "
+     "Metric values come from the certified metric view.")
 
 # COMMAND ----------
 
@@ -51,7 +61,7 @@ SELECT ai_rollout_wave, adoption_tier, metric_name,
        ROUND(est_annual_value_usd_per_restaurant, 0) AS annual_usd_per_restaurant,
        treated_restaurants
 FROM {catalog}.{schema}.gold_ai_impact_did
-WHERE metric_name IN ('avg_dt_service_seconds','chicken_waste_pct','cook_forecast_accuracy','net_sales_per_restaurant_day')
+WHERE metric_name IN ('avg_dt_service_seconds','chicken_waste_pct','cook_forecast_accuracy','sales_per_restaurant_day')
 ORDER BY metric_name, ai_rollout_wave, adoption_tier"""))
 
 # COMMAND ----------

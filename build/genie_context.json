@@ -63,6 +63,13 @@
         "sales per store per day"
       ]
     },
+    "transactions_per_restaurant_day": {
+      "comment": "Average daily transactions per restaurant.",
+      "synonyms": [
+        "daily traffic per store",
+        "transactions per store per day"
+      ]
+    },
     "total_dt_cars": {
       "comment": "",
       "synonyms": [
@@ -126,6 +133,13 @@
       "synonyms": [
         "waste dollars",
         "waste cost"
+      ]
+    },
+    "chicken_waste_cost_per_restaurant_day": {
+      "comment": "Average daily cost of discarded chicken per restaurant.",
+      "synonyms": [
+        "daily waste cost per store",
+        "waste dollars per store per day"
       ]
     },
     "stockout_minutes_per_restaurant_day": {

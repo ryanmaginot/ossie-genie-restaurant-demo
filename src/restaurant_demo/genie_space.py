@@ -41,7 +41,7 @@ def build(genie_ctx: dict, catalog: str, schema: str) -> dict:
         ("How much more value do high-adoption restaurants get from AI than low-adoption restaurants?",
          f"SELECT ai_rollout_wave, adoption_tier, metric_name, did_effect_pct_of_baseline, est_annual_value_usd_per_restaurant, treated_restaurants, avg_treated_adoption_rate\n"
          f"FROM {did}\nWHERE adoption_tier IN ('High adoption (70%+)', 'Low adoption (<45%)')\n"
-         f"  AND metric_name IN ('chicken_waste_pct', 'avg_dt_service_seconds', 'cook_forecast_accuracy', 'net_sales_per_restaurant_day', 'chicken_waste_cost_per_restaurant_day')\n"
+         f"  AND metric_name IN ('chicken_waste_pct', 'avg_dt_service_seconds', 'cook_forecast_accuracy', 'sales_per_restaurant_day', 'chicken_waste_cost_per_restaurant_day')\n"
          f"ORDER BY metric_name, ai_rollout_wave, adoption_tier"),
         ("Which franchise groups have the lowest AI adoption in the last 28 days?",
          f"SELECT franchise_group, MEASURE(ai_adoption_rate) AS ai_adoption_rate, MEASURE(restaurant_count) AS restaurants, MEASURE(chicken_waste_pct) AS chicken_waste_pct, MEASURE(cook_forecast_accuracy) AS cook_forecast_accuracy\n"
