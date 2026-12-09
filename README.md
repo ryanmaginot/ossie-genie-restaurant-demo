@@ -35,8 +35,9 @@ databricks bundle deploy -t dev --var warehouse_id=<sql_warehouse_id>   # or lea
 databricks bundle run ai_rollout_intelligence -t dev
 ```
 
-Or import the folder into a Git folder and run `notebooks/00` → `03` in order (widgets: `catalog`, `schema`).
-`04_ai_briefings.py` is optional and needs a Foundation Model endpoint.
+Or import the folder into a Git folder and run `notebooks/00` → `04` in order (widgets: `catalog`, `schema`).
+`04_ai_briefings.py` calls a pay-per-token Foundation Model endpoint, `databricks-meta-llama-3-3-70b-instruct` by default.
+If your workspace serves a different one, pass `--var model_endpoint=<name>` at deploy time.
 
 Local checks (no Databricks needed): `python tests/test_demo.py`. This runs every compiled measure as SQL against the
 synthetic data, cross-checks the math in pandas, and validates the Genie payload rules.
@@ -73,7 +74,7 @@ src/restaurant_demo/ossie_to_metric_view.py     Ossie → UC metric view compile
 src/restaurant_demo/gold.py                     DiD impact + restaurant scorecard
 src/restaurant_demo/genie_space.py              Genie Agent definition (instructions, trusted SQL, benchmarks)
 notebooks/00-04                          Databricks notebooks
-databricks.yml                           bundle with a 4-task job
+databricks.yml                           bundle with a 5-task job
 tests/test_demo.py                       local checks
 ```
 

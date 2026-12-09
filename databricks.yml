@@ -14,12 +14,15 @@ variables:
   warehouse_id:
     description: SQL warehouse for the Genie Agent (blank = first serverless warehouse found)
     default: ""
+  model_endpoint:
+    description: Pay-per-token chat endpoint for the AI briefings (see Serving for what your workspace offers)
+    default: databricks-meta-llama-3-3-70b-instruct
 
 resources:
   jobs:
     ai_rollout_intelligence:
       name: "Restaurant AI Rollout Intelligence (concept demo)"
-      description: "Synthetic data -> Apache Ossie semantic model -> UC metric view -> AI impact gold -> Genie Agent"
+      description: "Synthetic data -> Apache Ossie semantic model -> UC metric view -> AI impact gold -> Genie Agent + AI briefings"
       parameters:
         - {name: catalog, default: "${var.catalog}"}
         - {name: schema, default: "${var.schema}"}
@@ -37,7 +40,11 @@ resources:
           notebook_task:
             notebook_path: ./notebooks/03_create_genie_agent.py
             base_parameters: {warehouse_id: "${var.warehouse_id}"}
-        # 04_ai_briefings.py is optional (needs a Foundation Model endpoint); run it by hand.
+        - task_key: ai_briefings
+          depends_on: [{task_key: gold_tables}]
+          notebook_task:
+            notebook_path: ./notebooks/04_ai_briefings.py
+            base_parameters: {model_endpoint: "${var.model_endpoint}"}
 
 targets:
   dev:
