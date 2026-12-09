@@ -1,0 +1,45 @@
+# Declarative Automation Bundle (formerly Databricks Asset Bundle)
+# Deploy:  databricks bundle deploy -t dev --var warehouse_id=<id>
+# Run:     databricks bundle run ai_rollout_intelligence -t dev
+bundle:
+  name: ossie_genie_restaurant_demo
+
+variables:
+  catalog:
+    description: Unity Catalog catalog to build into
+    default: workspace
+  schema:
+    description: Schema for the demo objects
+    default: restaurant_ai_demo
+  warehouse_id:
+    description: SQL warehouse for the Genie Agent (blank = first serverless warehouse found)
+    default: ""
+
+resources:
+  jobs:
+    ai_rollout_intelligence:
+      name: "Restaurant AI Rollout Intelligence (concept demo)"
+      description: "Synthetic data -> Apache Ossie semantic model -> UC metric view -> AI impact gold -> Genie Agent"
+      parameters:
+        - {name: catalog, default: "${var.catalog}"}
+        - {name: schema, default: "${var.schema}"}
+      tasks:
+        - task_key: generate_data
+          notebook_task: {notebook_path: ./notebooks/00_generate_data.py}
+        - task_key: semantic_layer
+          depends_on: [{task_key: generate_data}]
+          notebook_task: {notebook_path: ./notebooks/01_build_semantic_layer.py}
+        - task_key: gold_tables
+          depends_on: [{task_key: semantic_layer}]
+          notebook_task: {notebook_path: ./notebooks/02_build_gold_tables.py}
+        - task_key: genie_agent
+          depends_on: [{task_key: gold_tables}]
+          notebook_task:
+            notebook_path: ./notebooks/03_create_genie_agent.py
+            base_parameters: {warehouse_id: "${var.warehouse_id}"}
+        # 04_ai_briefings.py is optional (needs a Foundation Model endpoint); run it by hand.
+
+targets:
+  dev:
+    mode: development
+    default: true

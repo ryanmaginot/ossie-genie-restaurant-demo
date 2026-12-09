@@ -1,0 +1,322 @@
+# Apache Ossie (incubating) semantic model - US Restaurant Operations & AI Rollout
+# CONCEPT DEMO ON SYNTHETIC DATA.
+#
+# This file is the ONE place certified metric definitions live ("write once, query anywhere").
+# tools/ossie_to_metric_view.py compiles it into a Unity Catalog metric view, which Genie,
+# AI/BI dashboards, notebooks and Power BI / Excel / Teams surfaces all read.
+# {catalog} and {schema} are filled in at deploy time.
+
+version: "0.2.0.dev0"
+name: us_restaurant_ops
+description: >
+  Certified restaurant performance metrics for US company and franchise restaurants,
+  including the operational KPIs used to measure the AI suite rollout
+  (AI cook projections, recommended ordering, AI Coach, AI kitchen display, voice AI).
+ai_context:
+  instructions: >
+    One row of restaurant_day is one restaurant on one business date.
+    Same-store (comp) growth only uses comp-eligible days: restaurants open 13+ months, compared with
+    the same weekday 364 days earlier. Never compute comp growth from total sales.
+    "AI live" means the AI suite was live in that restaurant on that date (ai_status = 'AI Live').
+    A restaurant can have the AI live and still not use it: adoption is measured by coach_action_rate and
+    rec_order_acceptance_rate. When asked whether AI is working or what its impact is, do not compare
+    AI-live stores with pre-AI stores directly (rollout waves were not random); use the
+    gold_ai_impact_did table, which compares each wave with not-yet-live control restaurants.
+    Average drive-thru time is total service seconds divided by cars, never an average of averages.
+  synonyms: ["restaurant ops model", "restaurant KPIs", "AI rollout scorecard"]
+
+datasets:
+  - name: restaurant_day
+    source: "{catalog}.{schema}.fact_restaurant_day"
+    primary_key: [restaurant_id, business_date]
+    description: Daily restaurant operating results (sales, drive-thru, kitchen, labor, guest, AI usage).
+    fields:
+      - name: restaurant_id
+        expression: {sql: "restaurant_id"}
+        datatype: String
+        description: Restaurant number (R-####).
+      - name: business_date
+        expression: {sql: "business_date"}
+        datatype: Date
+        dimension: {is_time: true}
+        label: Business Date
+        ai_context: {synonyms: ["date", "day", "trading day"]}
+      - name: business_week
+        expression: {sql: "DATE_TRUNC('WEEK', business_date)"}
+        datatype: Date
+        dimension: {is_time: true}
+        label: Business Week
+        description: Monday-start week.
+        ai_context: {synonyms: ["week", "weekly"]}
+      - name: business_month
+        expression: {sql: "DATE_TRUNC('MONTH', business_date)"}
+        datatype: Date
+        dimension: {is_time: true}
+        label: Business Month
+        ai_context: {synonyms: ["month", "period", "monthly"]}
+      - name: promo_name
+        expression: {sql: "COALESCE(promo_name, 'No National Promo')"}
+        datatype: String
+        dimension: {is_time: false}
+        label: National Promo / LTO
+        ai_context: {synonyms: ["LTO", "limited time offer", "promotion", "campaign"]}
+      - name: is_promo_day
+        expression: {sql: "is_promo_day"}
+        datatype: Boolean
+        dimension: {is_time: false}
+        label: Promo Day
+      - name: ai_status
+        expression: {sql: "ai_status"}
+        datatype: String
+        dimension: {is_time: false}
+        label: AI Status
+        description: "'AI Live' once the AI suite is live in the restaurant, otherwise 'Pre-AI'."
+        ai_context: {synonyms: ["AI status", "AI live", "live on AI", "rollout status"]}
+      - name: is_voice_ai_live
+        expression: {sql: "is_voice_ai_live"}
+        datatype: Boolean
+        dimension: {is_time: false}
+        label: Voice AI Live
+        ai_context: {synonyms: ["voice ordering live", "AI drive-thru"]}
+      - name: weeks_since_ai_go_live
+        expression: {sql: "CAST(FLOOR(days_since_ai_go_live / 7) AS INT)"}
+        datatype: Integer
+        dimension: {is_time: false}
+        label: Weeks Since AI Go-Live
+        ai_context: {synonyms: ["weeks live", "time on AI", "ramp week"]}
+      # measure source columns (non-dimension fields; aggregated by the metrics below)
+      - {name: days_since_ai_go_live, expression: {sql: "days_since_ai_go_live"}, datatype: Integer}
+      - {name: net_sales, expression: {sql: "net_sales"}, datatype: Decimal}
+      - {name: ly_net_sales, expression: {sql: "ly_net_sales"}, datatype: Decimal}
+      - {name: transactions, expression: {sql: "transactions"}, datatype: Integer}
+      - {name: ly_transactions, expression: {sql: "ly_transactions"}, datatype: Integer}
+      - {name: is_comp_day, expression: {sql: "is_comp_day"}, datatype: Boolean}
+      - {name: digital_sales, expression: {sql: "digital_sales"}, datatype: Decimal}
+      - {name: dt_cars, expression: {sql: "dt_cars"}, datatype: Integer}
+      - {name: dt_service_seconds_total, expression: {sql: "dt_service_seconds_total"}, datatype: Integer}
+      - {name: dt_cars_under_target, expression: {sql: "dt_cars_under_target"}, datatype: Integer}
+      - {name: voice_ai_orders, expression: {sql: "voice_ai_orders"}, datatype: Integer}
+      - {name: voice_ai_orders_no_handoff, expression: {sql: "voice_ai_orders_no_handoff"}, datatype: Integer}
+      - {name: chicken_demand_pieces, expression: {sql: "chicken_demand_pieces"}, datatype: Integer}
+      - {name: cook_plan_pieces, expression: {sql: "cook_plan_pieces"}, datatype: Integer}
+      - {name: cook_plan_abs_error_pieces, expression: {sql: "cook_plan_abs_error_pieces"}, datatype: Integer}
+      - {name: chicken_waste_pieces, expression: {sql: "chicken_waste_pieces"}, datatype: Integer}
+      - {name: chicken_waste_cost, expression: {sql: "chicken_waste_cost"}, datatype: Decimal}
+      - {name: stockout_minutes, expression: {sql: "stockout_minutes"}, datatype: Integer}
+      - {name: labor_hours, expression: {sql: "labor_hours"}, datatype: Decimal}
+      - {name: labor_cost, expression: {sql: "labor_cost"}, datatype: Decimal}
+      - {name: refund_orders, expression: {sql: "refund_orders"}, datatype: Integer}
+      - {name: osat_surveys, expression: {sql: "osat_surveys"}, datatype: Integer}
+      - {name: osat_top_box, expression: {sql: "osat_top_box"}, datatype: Integer}
+      - {name: coach_recs_shown, expression: {sql: "coach_recs_shown"}, datatype: Integer}
+      - {name: coach_recs_actioned, expression: {sql: "coach_recs_actioned"}, datatype: Integer}
+      - {name: rec_order_lines_suggested, expression: {sql: "rec_order_lines_suggested"}, datatype: Integer}
+      - {name: rec_order_lines_accepted, expression: {sql: "rec_order_lines_accepted"}, datatype: Integer}
+    metrics:
+      # --- sales ---
+      - name: total_net_sales
+        expression: {sql: "SUM(net_sales)"}
+        datatype: Decimal
+        description: Net sales in USD after discounts, before tax.
+        ai_context: {synonyms: ["sales", "revenue", "net revenue", "top line"]}
+      - name: total_transactions
+        expression: {sql: "SUM(transactions)"}
+        datatype: Integer
+        description: Guest checks / orders.
+        ai_context: {synonyms: ["traffic", "orders", "guest counts", "checks", "tickets"]}
+      - name: average_check
+        expression: {sql: "SUM(net_sales) / NULLIF(SUM(transactions), 0)"}
+        datatype: Decimal
+        description: Net sales per transaction.
+        ai_context: {synonyms: ["avg check", "AOV", "average ticket", "check average"]}
+      - name: comp_sales_growth
+        expression: {sql: "SUM(net_sales) FILTER (WHERE is_comp_day) / NULLIF(SUM(ly_net_sales) FILTER (WHERE is_comp_day), 0) - 1"}
+        datatype: Decimal
+        description: Same-store sales growth vs the same weekday last year, comp-eligible restaurant days only.
+        ai_context: {synonyms: ["SSS", "same store sales", "comps", "comp sales", "SSSG"]}
+      - name: comp_transaction_growth
+        expression: {sql: "SUM(transactions) FILTER (WHERE is_comp_day) / NULLIF(SUM(ly_transactions) FILTER (WHERE is_comp_day), 0) - 1"}
+        datatype: Decimal
+        description: Same-store transaction (traffic) growth vs last year.
+        ai_context: {synonyms: ["comp traffic", "same store traffic", "traffic growth"]}
+      - name: digital_sales_mix
+        expression: {sql: "SUM(digital_sales) / NULLIF(SUM(net_sales), 0)"}
+        datatype: Decimal
+        description: Share of net sales from app, web and delivery channels.
+        ai_context: {synonyms: ["digital mix", "digital penetration"]}
+      - name: sales_per_restaurant_day
+        expression: {sql: "SUM(net_sales) / NULLIF(COUNT(1), 0)"}
+        datatype: Decimal
+        description: Average daily net sales per restaurant (daily AUV).
+        ai_context: {synonyms: ["average daily sales", "daily AUV", "sales per store per day"]}
+      # --- drive-thru & voice AI ---
+      - name: total_dt_cars
+        expression: {sql: "SUM(dt_cars)"}
+        datatype: Integer
+        ai_context: {synonyms: ["drive-thru cars", "car count", "DT volume"]}
+      - name: avg_dt_service_seconds
+        expression: {sql: "SUM(dt_service_seconds_total) / NULLIF(SUM(dt_cars), 0)"}
+        datatype: Decimal
+        description: Average drive-thru total experience time in seconds (car-weighted).
+        ai_context: {synonyms: ["speed of service", "SOS", "drive-thru time", "DT time", "OEPE"]}
+      - name: dt_under_target_rate
+        expression: {sql: "SUM(dt_cars_under_target) / NULLIF(SUM(dt_cars), 0)"}
+        datatype: Decimal
+        description: Share of drive-thru cars served within the 240-second demo target.
+        ai_context: {synonyms: ["percent under target", "DT target hit rate"]}
+      - name: total_voice_ai_orders
+        expression: {sql: "SUM(voice_ai_orders)"}
+        datatype: Integer
+        ai_context: {synonyms: ["voice orders", "AI drive-thru orders"]}
+      - name: voice_ai_containment_rate
+        expression: {sql: "SUM(voice_ai_orders_no_handoff) / NULLIF(SUM(voice_ai_orders), 0)"}
+        datatype: Decimal
+        description: Share of voice AI orders completed without a team member taking over.
+        ai_context: {synonyms: ["containment", "voice AI completion rate", "no handoff rate"]}
+      # --- kitchen: cook projections & waste ---
+      - name: cook_forecast_accuracy
+        expression: {sql: "1 - SUM(cook_plan_abs_error_pieces) / NULLIF(SUM(chicken_demand_pieces), 0)"}
+        datatype: Decimal
+        description: 1 minus weighted absolute % error of the cook plan vs actual chicken demand.
+        ai_context: {synonyms: ["cook projection accuracy", "forecast accuracy", "cook plan accuracy", "WAPE"]}
+      - name: chicken_waste_pct
+        expression: {sql: "SUM(chicken_waste_pieces) / NULLIF(SUM(cook_plan_pieces), 0)"}
+        datatype: Decimal
+        description: Share of cooked chicken pieces discarded.
+        ai_context: {synonyms: ["waste", "food waste", "waste rate", "throwaway"]}
+      - name: total_chicken_waste_cost
+        expression: {sql: "SUM(chicken_waste_cost)"}
+        datatype: Decimal
+        ai_context: {synonyms: ["waste dollars", "waste cost"]}
+      - name: stockout_minutes_per_restaurant_day
+        expression: {sql: "SUM(stockout_minutes) / NULLIF(COUNT(1), 0)"}
+        datatype: Decimal
+        description: Average minutes per restaurant-day that a core chicken product was unavailable.
+        ai_context: {synonyms: ["stockouts", "out of stock minutes", "availability"]}
+      # --- labor, quality, guest ---
+      - name: labor_pct_of_sales
+        expression: {sql: "SUM(labor_cost) / NULLIF(SUM(net_sales), 0)"}
+        datatype: Decimal
+        ai_context: {synonyms: ["labor %", "labor percent", "labor cost ratio"]}
+      - name: sales_per_labor_hour
+        expression: {sql: "SUM(net_sales) / NULLIF(SUM(labor_hours), 0)"}
+        datatype: Decimal
+        ai_context: {synonyms: ["SPLH", "labor productivity"]}
+      - name: refund_rate
+        expression: {sql: "SUM(refund_orders) / NULLIF(SUM(transactions), 0)"}
+        datatype: Decimal
+        description: Share of orders refunded (proxy for order accuracy).
+        ai_context: {synonyms: ["refunds", "order accuracy issues", "refund %"]}
+      - name: osat_top_box_pct
+        expression: {sql: "SUM(osat_top_box) / NULLIF(SUM(osat_surveys), 0)"}
+        datatype: Decimal
+        description: Share of guest surveys rating overall satisfaction in the top box.
+        ai_context: {synonyms: ["OSAT", "guest satisfaction", "CSAT", "top box"]}
+      # --- AI adoption ---
+      - name: coach_action_rate
+        expression: {sql: "SUM(coach_recs_actioned) / NULLIF(SUM(coach_recs_shown), 0)"}
+        datatype: Decimal
+        description: Share of AI Coach recommendations a manager acted on.
+        ai_context: {synonyms: ["AI Coach adoption", "coach usage", "recommendation action rate"]}
+      - name: rec_order_acceptance_rate
+        expression: {sql: "SUM(rec_order_lines_accepted) / NULLIF(SUM(rec_order_lines_suggested), 0)"}
+        datatype: Decimal
+        description: Share of AI recommended-order lines accepted as suggested.
+        ai_context: {synonyms: ["recommended ordering adoption", "suggested order acceptance"]}
+      - name: restaurant_days
+        expression: {sql: "COUNT(1)"}
+        datatype: Integer
+      - name: restaurant_count
+        expression: {sql: "COUNT(DISTINCT restaurant_id)"}
+        datatype: Integer
+        ai_context: {synonyms: ["stores", "number of restaurants", "unit count", "store count"]}
+
+  - name: restaurants
+    source: "{catalog}.{schema}.dim_restaurant"
+    primary_key: [restaurant_id]
+    description: One row per restaurant with location, ownership and AI rollout attributes.
+    fields:
+      - name: restaurant_id
+        expression: {sql: "restaurant_id"}
+        datatype: String
+        dimension: {is_time: false}
+        label: Restaurant Number
+        ai_context: {synonyms: ["store number", "unit number"]}
+      - name: restaurant_name
+        expression: {sql: "restaurant_name"}
+        datatype: String
+        dimension: {is_time: false}
+        label: Restaurant
+        ai_context: {synonyms: ["store", "location", "unit"]}
+      - name: city
+        expression: {sql: "city"}
+        datatype: String
+        dimension: {is_time: false}
+        label: City
+      - name: state
+        expression: {sql: "state"}
+        datatype: String
+        dimension: {is_time: false}
+        label: State
+      - name: region
+        expression: {sql: "region"}
+        datatype: String
+        dimension: {is_time: false}
+        label: Region
+        ai_context: {synonyms: ["market", "division", "area"]}
+      - name: ownership_type
+        expression: {sql: "ownership_type"}
+        datatype: String
+        dimension: {is_time: false}
+        label: Ownership
+        ai_context: {synonyms: ["company vs franchise", "operator type"]}
+      - name: franchise_group
+        expression: {sql: "franchise_group"}
+        datatype: String
+        dimension: {is_time: false}
+        label: Franchise Group
+        ai_context: {synonyms: ["franchisee", "operator", "franchise partner"]}
+      - name: restaurant_format
+        expression: {sql: "restaurant_format"}
+        datatype: String
+        dimension: {is_time: false}
+        label: Restaurant Format
+        ai_context: {synonyms: ["format", "drive-thru type"]}
+      - name: ai_rollout_wave
+        expression: {sql: "ai_rollout_wave"}
+        datatype: String
+        dimension: {is_time: false}
+        label: AI Rollout Wave
+        description: "Wave 1 (Mar 2026), Wave 2 (Jun 2026), Wave 3 (Sep 2026) or Not Yet Live (control group)."
+        ai_context: {synonyms: ["wave", "cohort", "rollout group", "deployment wave"]}
+
+relationships:
+  - name: restaurant_day_to_restaurants
+    from: restaurant_day
+    to: restaurants
+    from_columns: [restaurant_id]
+    to_columns: [restaurant_id]
+    cardinality: ManyToOne
+
+metrics:
+  - name: ai_adoption_rate
+    expression:
+      sql: >
+        (SUM(restaurant_day.coach_recs_actioned) + SUM(restaurant_day.rec_order_lines_accepted))
+        / NULLIF(SUM(restaurant_day.coach_recs_shown) + SUM(restaurant_day.rec_order_lines_suggested), 0)
+    datatype: Decimal
+    description: Blended adoption of AI Coach and recommended ordering - the leading indicator for AI value.
+    ai_context: {synonyms: ["AI adoption", "adoption rate", "AI usage", "AI utilization"]}
+
+nonportable_extensions:
+  - vendor_name: DATABRICKS
+    data:
+      metric_view_name: mv_restaurant_ops
+      join_aliases: {restaurants: dim_restaurant}
+      formats:
+        currency: [total_net_sales, average_check, sales_per_restaurant_day, total_chicken_waste_cost, sales_per_labor_hour]
+        percentage: [comp_sales_growth, comp_transaction_growth, digital_sales_mix, dt_under_target_rate,
+                     voice_ai_containment_rate, cook_forecast_accuracy, chicken_waste_pct, labor_pct_of_sales,
+                     refund_rate, osat_top_box_pct, coach_action_rate, rec_order_acceptance_rate, ai_adoption_rate]
+        number: [total_transactions, total_dt_cars, total_voice_ai_orders, restaurant_days, restaurant_count,
+                 avg_dt_service_seconds, stockout_minutes_per_restaurant_day]

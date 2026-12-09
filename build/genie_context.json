@@ -1,0 +1,334 @@
+{
+  "model": "us_restaurant_ops",
+  "instructions": "One row of restaurant_day is one restaurant on one business date. Same-store (comp) growth only uses comp-eligible days: restaurants open 13+ months, compared with the same weekday 364 days earlier. Never compute comp growth from total sales. \"AI live\" means the AI suite was live in that restaurant on that date (ai_status = 'AI Live'). A restaurant can have the AI live and still not use it: adoption is measured by coach_action_rate and rec_order_acceptance_rate. When asked whether AI is working or what its impact is, do not compare AI-live stores with pre-AI stores directly (rollout waves were not random); use the gold_ai_impact_did table, which compares each wave with not-yet-live control restaurants. Average drive-thru time is total service seconds divided by cars, never an average of averages.",
+  "measures": {
+    "total_net_sales": {
+      "comment": "Net sales in USD after discounts, before tax.",
+      "synonyms": [
+        "sales",
+        "revenue",
+        "net revenue",
+        "top line"
+      ]
+    },
+    "total_transactions": {
+      "comment": "Guest checks / orders.",
+      "synonyms": [
+        "traffic",
+        "orders",
+        "guest counts",
+        "checks",
+        "tickets"
+      ]
+    },
+    "average_check": {
+      "comment": "Net sales per transaction.",
+      "synonyms": [
+        "avg check",
+        "AOV",
+        "average ticket",
+        "check average"
+      ]
+    },
+    "comp_sales_growth": {
+      "comment": "Same-store sales growth vs the same weekday last year, comp-eligible restaurant days only.",
+      "synonyms": [
+        "SSS",
+        "same store sales",
+        "comps",
+        "comp sales",
+        "SSSG"
+      ]
+    },
+    "comp_transaction_growth": {
+      "comment": "Same-store transaction (traffic) growth vs last year.",
+      "synonyms": [
+        "comp traffic",
+        "same store traffic",
+        "traffic growth"
+      ]
+    },
+    "digital_sales_mix": {
+      "comment": "Share of net sales from app, web and delivery channels.",
+      "synonyms": [
+        "digital mix",
+        "digital penetration"
+      ]
+    },
+    "sales_per_restaurant_day": {
+      "comment": "Average daily net sales per restaurant (daily AUV).",
+      "synonyms": [
+        "average daily sales",
+        "daily AUV",
+        "sales per store per day"
+      ]
+    },
+    "total_dt_cars": {
+      "comment": "",
+      "synonyms": [
+        "drive-thru cars",
+        "car count",
+        "DT volume"
+      ]
+    },
+    "avg_dt_service_seconds": {
+      "comment": "Average drive-thru total experience time in seconds (car-weighted).",
+      "synonyms": [
+        "speed of service",
+        "SOS",
+        "drive-thru time",
+        "DT time",
+        "OEPE"
+      ]
+    },
+    "dt_under_target_rate": {
+      "comment": "Share of drive-thru cars served within the 240-second demo target.",
+      "synonyms": [
+        "percent under target",
+        "DT target hit rate"
+      ]
+    },
+    "total_voice_ai_orders": {
+      "comment": "",
+      "synonyms": [
+        "voice orders",
+        "AI drive-thru orders"
+      ]
+    },
+    "voice_ai_containment_rate": {
+      "comment": "Share of voice AI orders completed without a team member taking over.",
+      "synonyms": [
+        "containment",
+        "voice AI completion rate",
+        "no handoff rate"
+      ]
+    },
+    "cook_forecast_accuracy": {
+      "comment": "1 minus weighted absolute % error of the cook plan vs actual chicken demand.",
+      "synonyms": [
+        "cook projection accuracy",
+        "forecast accuracy",
+        "cook plan accuracy",
+        "WAPE"
+      ]
+    },
+    "chicken_waste_pct": {
+      "comment": "Share of cooked chicken pieces discarded.",
+      "synonyms": [
+        "waste",
+        "food waste",
+        "waste rate",
+        "throwaway"
+      ]
+    },
+    "total_chicken_waste_cost": {
+      "comment": "",
+      "synonyms": [
+        "waste dollars",
+        "waste cost"
+      ]
+    },
+    "stockout_minutes_per_restaurant_day": {
+      "comment": "Average minutes per restaurant-day that a core chicken product was unavailable.",
+      "synonyms": [
+        "stockouts",
+        "out of stock minutes",
+        "availability"
+      ]
+    },
+    "labor_pct_of_sales": {
+      "comment": "",
+      "synonyms": [
+        "labor %",
+        "labor percent",
+        "labor cost ratio"
+      ]
+    },
+    "sales_per_labor_hour": {
+      "comment": "",
+      "synonyms": [
+        "SPLH",
+        "labor productivity"
+      ]
+    },
+    "refund_rate": {
+      "comment": "Share of orders refunded (proxy for order accuracy).",
+      "synonyms": [
+        "refunds",
+        "order accuracy issues",
+        "refund %"
+      ]
+    },
+    "osat_top_box_pct": {
+      "comment": "Share of guest surveys rating overall satisfaction in the top box.",
+      "synonyms": [
+        "OSAT",
+        "guest satisfaction",
+        "CSAT",
+        "top box"
+      ]
+    },
+    "coach_action_rate": {
+      "comment": "Share of AI Coach recommendations a manager acted on.",
+      "synonyms": [
+        "AI Coach adoption",
+        "coach usage",
+        "recommendation action rate"
+      ]
+    },
+    "rec_order_acceptance_rate": {
+      "comment": "Share of AI recommended-order lines accepted as suggested.",
+      "synonyms": [
+        "recommended ordering adoption",
+        "suggested order acceptance"
+      ]
+    },
+    "restaurant_days": {
+      "comment": "",
+      "synonyms": []
+    },
+    "restaurant_count": {
+      "comment": "",
+      "synonyms": [
+        "stores",
+        "number of restaurants",
+        "unit count",
+        "store count"
+      ]
+    },
+    "ai_adoption_rate": {
+      "comment": "Blended adoption of AI Coach and recommended ordering - the leading indicator for AI value.",
+      "synonyms": [
+        "AI adoption",
+        "adoption rate",
+        "AI usage",
+        "AI utilization"
+      ]
+    }
+  },
+  "dimensions": {
+    "business_date": {
+      "comment": "",
+      "synonyms": [
+        "date",
+        "day",
+        "trading day"
+      ]
+    },
+    "business_week": {
+      "comment": "Monday-start week.",
+      "synonyms": [
+        "week",
+        "weekly"
+      ]
+    },
+    "business_month": {
+      "comment": "",
+      "synonyms": [
+        "month",
+        "period",
+        "monthly"
+      ]
+    },
+    "promo_name": {
+      "comment": "",
+      "synonyms": [
+        "LTO",
+        "limited time offer",
+        "promotion",
+        "campaign"
+      ]
+    },
+    "is_promo_day": {
+      "comment": "",
+      "synonyms": []
+    },
+    "ai_status": {
+      "comment": "'AI Live' once the AI suite is live in the restaurant, otherwise 'Pre-AI'.",
+      "synonyms": [
+        "AI status",
+        "AI live",
+        "live on AI",
+        "rollout status"
+      ]
+    },
+    "is_voice_ai_live": {
+      "comment": "",
+      "synonyms": [
+        "voice ordering live",
+        "AI drive-thru"
+      ]
+    },
+    "weeks_since_ai_go_live": {
+      "comment": "",
+      "synonyms": [
+        "weeks live",
+        "time on AI",
+        "ramp week"
+      ]
+    },
+    "restaurant_id": {
+      "comment": "",
+      "synonyms": [
+        "store number",
+        "unit number"
+      ]
+    },
+    "restaurant_name": {
+      "comment": "",
+      "synonyms": [
+        "store",
+        "location",
+        "unit"
+      ]
+    },
+    "city": {
+      "comment": "",
+      "synonyms": []
+    },
+    "state": {
+      "comment": "",
+      "synonyms": []
+    },
+    "region": {
+      "comment": "",
+      "synonyms": [
+        "market",
+        "division",
+        "area"
+      ]
+    },
+    "ownership_type": {
+      "comment": "",
+      "synonyms": [
+        "company vs franchise",
+        "operator type"
+      ]
+    },
+    "franchise_group": {
+      "comment": "",
+      "synonyms": [
+        "franchisee",
+        "operator",
+        "franchise partner"
+      ]
+    },
+    "restaurant_format": {
+      "comment": "",
+      "synonyms": [
+        "format",
+        "drive-thru type"
+      ]
+    },
+    "ai_rollout_wave": {
+      "comment": "Wave 1 (Mar 2026), Wave 2 (Jun 2026), Wave 3 (Sep 2026) or Not Yet Live (control group).",
+      "synonyms": [
+        "wave",
+        "cohort",
+        "rollout group",
+        "deployment wave"
+      ]
+    }
+  },
+  "metric_view": "workspace.restaurant_ai_demo.mv_restaurant_ops"
+}

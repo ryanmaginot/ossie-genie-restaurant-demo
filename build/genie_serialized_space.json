@@ -1,0 +1,332 @@
+{
+  "version": 2,
+  "config": {
+    "sample_questions": [
+      {
+        "id": "2bbb246b96e15681a8bf4abfebe2fb0a",
+        "question": [
+          "How did cook forecast accuracy hold up during promos for AI-live versus pre-AI restaurants?"
+        ]
+      },
+      {
+        "id": "5f1cc1cb6f32e4fb7227dad779bd391e",
+        "question": [
+          "Which franchise groups have the lowest AI adoption in the last 28 days?"
+        ]
+      },
+      {
+        "id": "c8302caab729c3ab238e6585c05e2003",
+        "question": [
+          "Which restaurants have the biggest chicken waste opportunity and what should we do?"
+        ]
+      },
+      {
+        "id": "d0dcb0dfe9907b3a8c9b1b165af9fcfb",
+        "question": [
+          "What were comp sales and comp traffic by region in November 2026?"
+        ]
+      },
+      {
+        "id": "e2753217d42b4e270af0679e65e16be1",
+        "question": [
+          "Is the AI rollout working?"
+        ]
+      }
+    ]
+  },
+  "data_sources": {
+    "metric_views": [
+      {
+        "identifier": "workspace.restaurant_ai_demo.mv_restaurant_ops",
+        "column_configs": [
+          {
+            "column_name": "ai_rollout_wave",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "ai_status",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "franchise_group",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "ownership_type",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "promo_name",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "region",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "restaurant_format",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "state",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          }
+        ]
+      }
+    ],
+    "tables": [
+      {
+        "identifier": "workspace.restaurant_ai_demo.gold_ai_impact_did",
+        "column_configs": [
+          {
+            "column_name": "adoption_tier",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "ai_rollout_wave",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "did_effect",
+            "description": [
+              "Difference-in-differences effect of AI vs control restaurants, in the metric's own units."
+            ],
+            "synonyms": [
+              "AI impact",
+              "lift",
+              "AI effect",
+              "incremental change"
+            ]
+          },
+          {
+            "column_name": "est_annual_value_usd_per_restaurant",
+            "description": [
+              "Annualized dollars per restaurant; only for sales and waste-cost metrics."
+            ],
+            "synonyms": [
+              "annual value",
+              "ROI per store",
+              "dollar impact"
+            ]
+          },
+          {
+            "column_name": "metric_name",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true,
+            "description": [
+              "KPI being evaluated; see better_direction for whether lower or higher is better."
+            ]
+          }
+        ]
+      },
+      {
+        "identifier": "workspace.restaurant_ai_demo.gold_restaurant_ai_scorecard",
+        "column_configs": [
+          {
+            "column_name": "adoption_tier",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "est_annual_waste_opportunity_usd",
+            "synonyms": [
+              "waste opportunity",
+              "savings opportunity",
+              "money left on the table"
+            ]
+          },
+          {
+            "column_name": "franchise_group",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          },
+          {
+            "column_name": "recommended_action",
+            "enable_format_assistance": true
+          },
+          {
+            "column_name": "region",
+            "enable_format_assistance": true,
+            "enable_entity_matching": true
+          }
+        ]
+      }
+    ]
+  },
+  "instructions": {
+    "text_instructions": [
+      {
+        "id": "a4f86f7bfc24194b276c22e0ef158197",
+        "content": [
+          "CONCEPT DEMO ON SYNTHETIC DATA. Say so if asked where the data comes from.\n",
+          "One row of restaurant_day is one restaurant on one business date. Same-store (comp) growth only uses comp-eligible days: restaurants open 13+ months, compared with the same weekday 364 days earlier. Never compute comp growth from total sales. \"AI live\" means the AI suite was live in that restaurant on that date (ai_status = 'AI Live'). A restaurant can have the AI live and still not use it: adoption is measured by coach_action_rate and rec_order_acceptance_rate. When asked whether AI is working or what its impact is, do not compare AI-live stores with pre-AI stores directly (rollout waves were not random); use the gold_ai_impact_did table, which compares each wave with not-yet-live control restaurants. Average drive-thru time is total service seconds divided by cars, never an average of averages.\n",
+          "Data runs from 2025-01-01 through 2026-11-30. Treat 'this month' as November 2026, 'last 28 days' as 2026-11-03 to 2026-11-30, and 'YTD' as 2026-01-01 to 2026-11-30.\n",
+          "Use workspace.restaurant_ai_demo.mv_restaurant_ops for every KPI question (sales, comps, traffic, drive-thru, waste, cook forecast accuracy, labor, OSAT, AI adoption). Always query measures with MEASURE(<measure_name>) and GROUP BY the dimensions you select.\n",
+          "Use workspace.restaurant_ai_demo.gold_ai_impact_did for any question about AI impact, ROI, value, lift or whether the AI rollout is working. Lead with adoption_tier = 'All treated restaurants', then show how High vs Low adoption tiers differ. did_effect is the change attributable to AI after removing the trend seen in control restaurants; is_improvement already accounts for whether lower or higher is better.\n",
+          "Use workspace.restaurant_ai_demo.gold_restaurant_ai_scorecard for restaurant-level follow-up: who needs adoption coaching, where the waste opportunity is, and the recommended_action for field leaders.\n",
+          "Format rates as percentages with one decimal place, dollars with no cents above $1,000, and drive-thru time in seconds.\n",
+          "When a result supports an action, end with one sentence on what an above-restaurant leader or franchise business leader should do next.\n"
+        ]
+      }
+    ],
+    "example_question_sqls": [
+      {
+        "id": "389235a923b0ed3757a6fa7778e22c84",
+        "question": [
+          "Which franchise groups have the lowest AI adoption in the last 28 days?"
+        ],
+        "sql": [
+          "SELECT franchise_group, MEASURE(ai_adoption_rate) AS ai_adoption_rate, MEASURE(restaurant_count) AS restaurants, MEASURE(chicken_waste_pct) AS chicken_waste_pct, MEASURE(cook_forecast_accuracy) AS cook_forecast_accuracy\nFROM workspace.restaurant_ai_demo.mv_restaurant_ops\nWHERE ai_status = 'AI Live' AND business_date BETWEEN DATE'2026-11-03' AND DATE'2026-11-30'\nGROUP BY franchise_group\nORDER BY ai_adoption_rate ASC\nLIMIT 10"
+        ]
+      },
+      {
+        "id": "3e8bba2ce2c3629c186fdbc0889947ab",
+        "question": [
+          "Is the AI rollout working?"
+        ],
+        "sql": [
+          "SELECT ai_rollout_wave, metric_name, treated_pre, treated_post, control_pre, control_post, did_effect, did_effect_pct_of_baseline, is_improvement, treated_restaurants, control_restaurants\nFROM workspace.restaurant_ai_demo.gold_ai_impact_did\nWHERE adoption_tier = 'All treated restaurants'\nORDER BY ai_rollout_wave, metric_name"
+        ]
+      },
+      {
+        "id": "7465a135d3479facb38c72b713e3635d",
+        "question": [
+          "Which restaurants have the biggest chicken waste opportunity and what should we do?"
+        ],
+        "sql": [
+          "SELECT restaurant_id, restaurant_name, franchise_group, ai_rollout_wave, adoption_tier, ai_adoption_rate, chicken_waste_pct, est_annual_waste_opportunity_usd, recommended_action\nFROM workspace.restaurant_ai_demo.gold_restaurant_ai_scorecard\nORDER BY est_annual_waste_opportunity_usd DESC\nLIMIT 15"
+        ]
+      },
+      {
+        "id": "b0593e8974c23a0412be6fb061f076bc",
+        "question": [
+          "Show the drive-thru time ramp by weeks since AI go-live"
+        ],
+        "sql": [
+          "SELECT weeks_since_ai_go_live, MEASURE(avg_dt_service_seconds) AS avg_dt_seconds, MEASURE(ai_adoption_rate) AS ai_adoption_rate, MEASURE(restaurant_count) AS restaurants\nFROM workspace.restaurant_ai_demo.mv_restaurant_ops\nWHERE ai_status = 'AI Live' AND weeks_since_ai_go_live <= 26\nGROUP BY weeks_since_ai_go_live\nORDER BY weeks_since_ai_go_live"
+        ]
+      },
+      {
+        "id": "c13a2ace6ff412d63d1283d54c6e6f48",
+        "question": [
+          "How much more value do high-adoption restaurants get from AI than low-adoption restaurants?"
+        ],
+        "sql": [
+          "SELECT ai_rollout_wave, adoption_tier, metric_name, did_effect_pct_of_baseline, est_annual_value_usd_per_restaurant, treated_restaurants, avg_treated_adoption_rate\nFROM workspace.restaurant_ai_demo.gold_ai_impact_did\nWHERE adoption_tier IN ('High adoption (70%+)', 'Low adoption (<45%)')\n  AND metric_name IN ('chicken_waste_pct', 'avg_dt_service_seconds', 'cook_forecast_accuracy', 'net_sales_per_restaurant_day', 'chicken_waste_cost_per_restaurant_day')\nORDER BY metric_name, ai_rollout_wave, adoption_tier"
+        ]
+      },
+      {
+        "id": "cc2ac27896c4242cd1fffb557dd707d7",
+        "question": [
+          "What is voice AI containment by region?"
+        ],
+        "sql": [
+          "SELECT region, MEASURE(total_voice_ai_orders) AS voice_ai_orders, MEASURE(voice_ai_containment_rate) AS containment_rate\nFROM workspace.restaurant_ai_demo.mv_restaurant_ops\nWHERE is_voice_ai_live = true\nGROUP BY region\nORDER BY containment_rate DESC"
+        ]
+      },
+      {
+        "id": "f54d6f062fe7f8f4940389c9f69faad0",
+        "question": [
+          "How did cook forecast accuracy hold up during promos for AI-live versus pre-AI restaurants?"
+        ],
+        "sql": [
+          "SELECT promo_name, ai_status, MEASURE(cook_forecast_accuracy) AS cook_forecast_accuracy, MEASURE(chicken_waste_pct) AS chicken_waste_pct, MEASURE(stockout_minutes_per_restaurant_day) AS stockout_minutes\nFROM workspace.restaurant_ai_demo.mv_restaurant_ops\nWHERE business_date >= DATE'2026-01-01'\nGROUP BY promo_name, ai_status\nORDER BY promo_name, ai_status"
+        ]
+      },
+      {
+        "id": "f6969f04dcfccbaed8d55e3162448e52",
+        "question": [
+          "What were comp sales and comp traffic by region in November 2026?"
+        ],
+        "sql": [
+          "SELECT region, MEASURE(comp_sales_growth) AS comp_sales_growth, MEASURE(comp_transaction_growth) AS comp_traffic_growth\nFROM workspace.restaurant_ai_demo.mv_restaurant_ops\nWHERE business_date BETWEEN DATE'2026-11-01' AND DATE'2026-11-30'\nGROUP BY region\nORDER BY comp_sales_growth DESC"
+        ]
+      }
+    ]
+  },
+  "benchmarks": {
+    "questions": [
+      {
+        "id": "954e0f67d628da48bacf42c2bb6f7a29",
+        "question": [
+          "Why are some AI-live restaurants not seeing the waste reduction?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": []
+          }
+        ],
+        "evaluation_note": [
+          "Must use gold_ai_impact_did or the metric view's ai_adoption_rate to show that impact scales with adoption tier; should name low-adoption franchise groups from the scorecard and recommend adoption coaching. Reject answers that only compare AI-live vs pre-AI averages."
+        ]
+      },
+      {
+        "id": "beb669a9593157d40f457870f1155ca7",
+        "question": [
+          "What were comp sales and comp traffic by region in November 2026?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT region, MEASURE(comp_sales_growth) AS comp_sales_growth, MEASURE(comp_transaction_growth) AS comp_traffic_growth\nFROM workspace.restaurant_ai_demo.mv_restaurant_ops\nWHERE business_date BETWEEN DATE'2026-11-01' AND DATE'2026-11-30'\nGROUP BY region\nORDER BY comp_sales_growth DESC"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "cc47bd78525fce19d15f86bfd5c9162f",
+        "question": [
+          "How much more value do high-adoption restaurants get from AI than low-adoption restaurants?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT ai_rollout_wave, adoption_tier, metric_name, did_effect_pct_of_baseline, est_annual_value_usd_per_restaurant, treated_restaurants, avg_treated_adoption_rate\nFROM workspace.restaurant_ai_demo.gold_ai_impact_did\nWHERE adoption_tier IN ('High adoption (70%+)', 'Low adoption (<45%)')\n  AND metric_name IN ('chicken_waste_pct', 'avg_dt_service_seconds', 'cook_forecast_accuracy', 'net_sales_per_restaurant_day', 'chicken_waste_cost_per_restaurant_day')\nORDER BY metric_name, ai_rollout_wave, adoption_tier"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ce326912f7b1373c39ece638885f2702",
+        "question": [
+          "Is the AI rollout working?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT ai_rollout_wave, metric_name, treated_pre, treated_post, control_pre, control_post, did_effect, did_effect_pct_of_baseline, is_improvement, treated_restaurants, control_restaurants\nFROM workspace.restaurant_ai_demo.gold_ai_impact_did\nWHERE adoption_tier = 'All treated restaurants'\nORDER BY ai_rollout_wave, metric_name"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "d5eb4f787a1d461d19fa81a03283e843",
+        "question": [
+          "Which franchise groups have the lowest AI adoption in the last 28 days?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT franchise_group, MEASURE(ai_adoption_rate) AS ai_adoption_rate, MEASURE(restaurant_count) AS restaurants, MEASURE(chicken_waste_pct) AS chicken_waste_pct, MEASURE(cook_forecast_accuracy) AS cook_forecast_accuracy\nFROM workspace.restaurant_ai_demo.mv_restaurant_ops\nWHERE ai_status = 'AI Live' AND business_date BETWEEN DATE'2026-11-03' AND DATE'2026-11-30'\nGROUP BY franchise_group\nORDER BY ai_adoption_rate ASC\nLIMIT 10"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
