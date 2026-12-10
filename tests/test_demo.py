@@ -132,6 +132,22 @@ for tname, (fn, col) in access.POLICY_TABLES.items():
 assert len(access.attach_sql("c", "s")) == len(access.POLICY_TABLES)
 print(f"access: {len(access.POLICY_TABLES)} filtered tables, {len(access.SHARED_TABLES)} shared")
 
+# Monday brief renders for both scopes from the locally built gold tables, and escapes text
+from restaurant_demo import brief
+imp = {(r.ai_rollout_wave, r.metric_name): (r.did_effect, r.did_effect_pct_of_baseline)
+       for r in did[did.adoption_tier == "All treated restaurants"].itertuples()}
+low_sc = sc[sc.adoption_tier.str.startswith("Low")].sort_values("est_annual_waste_opportunity_usd", ascending=False)
+kp = {"comp_sales_growth_28d": 0.05, "ai_adoption_rate_28d": 0.6, "low_adoption_restaurants": len(low_sc),
+      "low_adoption_waste_opportunity_usd": low_sc.est_annual_waste_opportunity_usd.sum()}
+grp = [{"franchise_group": "Franchise Group <01>", "restaurants": 10, "adoption_pct": 30.0, "waste_opportunity_usd": 1e5,
+        "low_adoption_restaurants": 4, "recommended_action": "Coach & follow up"}]
+for scope in ["ALL", "Franchise Group 01"]:
+    h = brief.render(scope, "Nov 30, 2026", kp, imp, grp, low_sc.head(5).to_dict("records"), "https://g/x?a=1&b=2", "https://d")
+    assert "Ask Genie" in h and "Franchise Group &lt;01&gt;" in h and "Coach &amp; follow up" in h and "{{" not in h
+    assert ("Franchise group" in h) == (scope == "ALL"), "franchise column only for corporate"
+    assert all(f"{w}</th>" in h for w in ["Wave 1", "Wave 2", "Wave 3"])
+print("brief: renders for corporate and franchise scopes")
+
 for nb in glob.glob(str(ROOT / "notebooks/*.py")) + glob.glob(str(ROOT / "src/restaurant_demo/*.py")):
     src = "\n".join(l for l in open(nb).read().splitlines() if not l.startswith("# MAGIC %pip"))
     compile(src, nb, "exec")

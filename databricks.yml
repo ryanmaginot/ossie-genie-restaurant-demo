@@ -62,6 +62,24 @@ resources:
           depends_on: [{task_key: genie_agent}, {task_key: ai_briefings}]
           notebook_task: {notebook_path: ./notebooks/05_access_policies.py}
 
+    monday_brief:
+      name: "Restaurant AI Monday Brief (concept demo)"
+      description: "Branded HTML email per reader, scoped to their restaurants, with an Ask Genie button"
+      schedule:
+        quartz_cron_expression: "0 0 7 ? * MON"
+        timezone_id: America/Chicago
+        pause_status: UNPAUSED
+      parameters:
+        - {name: catalog, default: "${var.catalog}"}
+        - {name: schema, default: "${var.schema}"}
+        - {name: preview_scope, default: ""}
+      tasks:
+        - task_key: send_brief
+          notebook_task:
+            notebook_path: ./notebooks/06_monday_brief.py
+            base_parameters:
+              dashboard_id: "${resources.dashboards.ai_rollout_executive_view.id}"
+
 targets:
   dev:
     mode: development

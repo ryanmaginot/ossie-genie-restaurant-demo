@@ -25,6 +25,7 @@
 | Experimentation | Staggered-rollout **difference-in-differences** against not-yet-live control restaurants, by adoption tier |
 | Insight experiences: dashboards, narratives, agents | Executive AI/BI dashboard (deployed as code, with Ask Genie), Genie, gold scorecard with recommended actions, `ai_query` franchise briefings |
 | AI-ready pipelines, responsible-AI controls | Numbers always come from SQL; the LLM only writes prose; benchmarks grade Genie; UC lineage and permissions |
+| Insights that come to the leader | Monday 7am branded HTML email per reader: KPIs, impact by wave, this week's moves and where to act, with an Ask Genie button; franchise partners get only their restaurants |
 | Governed access across every surface | Unity Catalog row filters: franchise partners see only their own restaurants in Genie, the dashboard, the metric view and SQL; corporate sees all |
 
 ## Run it (about 10 minutes)
@@ -36,7 +37,7 @@ databricks bundle deploy -t dev   # uses "Serverless Starter Warehouse"; or --va
 databricks bundle run ai_rollout_intelligence -t dev
 ```
 
-Or import the folder into a Git folder and run `notebooks/00` → `05` in order (widgets: `catalog`, `schema`).
+Or import the folder into a Git folder and run `notebooks/00` → `06` in order (widgets: `catalog`, `schema`).
 `04_ai_briefings.py` calls a pay-per-token Foundation Model endpoint, `databricks-meta-llama-3-3-70b-instruct` by default.
 If your workspace serves a different one, pass `--var model_endpoint=<name>` at deploy time.
 
@@ -58,6 +59,18 @@ SET franchise_scope = 'Franchise Group 05' WHERE user_email = current_user();   
 Asked as Franchise Group 05, Genie returns only that group's 16 restaurants; asked for another group's sales, it says
 there is no data for it. The gold and briefing steps refuse to rebuild while you are in a franchise persona, so shared
 tables are never built from one group's rows. In production the scope would come from identity-provider groups.
+
+**Monday brief:** the `monday_brief` job (notebook 06) runs at 07:00 Central every Monday and emails each person in
+`access_user_scope` an HTML brief at their own scope, with an **Ask Genie** button and a link to the dashboard. Every
+number comes from SQL; no model writes in the email. Dashboard subscriptions and SQL alerts can email, but only as a
+snapshot or with styling stripped, so the brief is sent over SMTP from a Gmail app password in a secret scope:
+
+```bash
+databricks secrets create-scope restaurant_brief
+databricks secrets put-secret restaurant_brief gmail_user
+databricks secrets put-secret restaurant_brief gmail_app_password
+databricks bundle run monday_brief -t dev --params preview_scope="Franchise Group 05"   # preview one scope to yourself
+```
 
 **One source of truth all the way down:** the gold impact and scorecard tables read every metric value from the
 metric view with `MEASURE()`; `gold.py` adds only rollout windows, control groups, the DiD arithmetic and actions.
@@ -85,7 +98,8 @@ Before sharing publicly, also run the official validator from `github.com/apache
 4. **Genie (90s):** Ask *"Is the AI rollout working?"*, then *"Which franchise groups have the lowest AI adoption in the last 28 days?"*, then *"How did cook forecast accuracy hold up during promos for AI-live versus pre-AI restaurants?"* Point out that "SSS", "comps" and "speed of service" all resolve to the certified definitions.
 5. **So what (45s):** Open the executive dashboard: what AI is worth by wave, adoption driving value, and the 75 low-adoption restaurants with recommended actions and the waste opportunity. Every number on it comes from the same metric view Genie uses. "Installs are an IT metric; adoption is an operations metric; impact is the business metric. I'd run the AI program on all three."
 6. **Governance (30s):** Switch to `Franchise Group 05` and ask Genie *"How many restaurants are there by franchise group?"*: one row, 16 restaurants. Ask for Franchise Group 02's sales: no data. "One rule in Unity Catalog, and Genie, the dashboard and SQL all follow it. Franchise partners get the same tools as corporate, scoped to their own restaurants."
-7. **Close (30s):** "Next would be Teams access through the Genie connector, scope from identity-provider groups, and Genie benchmarks in CI so answers don't drift."
+7. **Monday brief (30s):** Show the corporate email, then the Franchise Group 05 version. "Leaders don't have to remember to open a dashboard: it arrives Monday at 7, scoped to their restaurants, and the button goes straight to Genie."
+8. **Close (30s):** "Next would be Teams access through the Genie connector, scope from identity-provider groups, and Genie benchmarks in CI so answers don't drift."
 
 ## Repo layout
 
@@ -97,9 +111,10 @@ src/restaurant_demo/measures.py                 reads certified measures from th
 src/restaurant_demo/gold.py                     DiD impact + restaurant scorecard, built only on certified measures
 src/restaurant_demo/genie_space.py              Genie Agent definition (instructions, trusted SQL, benchmarks)
 src/restaurant_demo/access.py                   franchise row filters: which tables, which rule, rebuild guard
-notebooks/00-05                          Databricks notebooks
+src/restaurant_demo/brief.py                    Monday brief email (HTML rendering, numbers formatted only)
+notebooks/00-06                          Databricks notebooks
 dashboards/ai_rollout_exec.lvdash.json   executive AI/BI dashboard (bundle resource, links the Genie Agent)
-databricks.yml                           bundle: 6-task job + dashboard
+databricks.yml                           bundle: 6-task build job, Monday brief job, dashboard
 tests/test_demo.py                       local checks
 ```
 
