@@ -29,11 +29,13 @@ resources:
       warehouse_id: ${var.warehouse_id}
       dataset_catalog: ${var.catalog}
       dataset_schema: ${var.schema}
+      # Each viewer's own access applies (franchise partners see only their restaurants)
+      embed_credentials: false
 
   jobs:
     ai_rollout_intelligence:
       name: "Restaurant AI Rollout Intelligence (concept demo)"
-      description: "Synthetic data -> Apache Ossie semantic model -> UC metric view -> AI impact gold -> Genie Agent + AI briefings"
+      description: "Synthetic data -> Apache Ossie semantic model -> UC metric view -> AI impact gold -> Genie Agent + AI briefings -> franchise row-level access"
       parameters:
         - {name: catalog, default: "${var.catalog}"}
         - {name: schema, default: "${var.schema}"}
@@ -56,6 +58,9 @@ resources:
           notebook_task:
             notebook_path: ./notebooks/04_ai_briefings.py
             base_parameters: {model_endpoint: "${var.model_endpoint}"}
+        - task_key: access_policies
+          depends_on: [{task_key: genie_agent}, {task_key: ai_briefings}]
+          notebook_task: {notebook_path: ./notebooks/05_access_policies.py}
 
 targets:
   dev:

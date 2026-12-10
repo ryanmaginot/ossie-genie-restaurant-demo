@@ -25,6 +25,9 @@ import os, sys
 sys.path.insert(0, os.path.abspath("../src"))
 from restaurant_demo.gold import ai_impact_did, restaurant_scorecard
 from restaurant_demo.measures import spark_measure_query
+from restaurant_demo.access import require_full_scope
+
+require_full_scope(spark, catalog, schema)   # never build shared gold from one franchise group's rows
 
 query = spark_measure_query(spark, mv_fqn)
 dim = spark.table(f"{catalog}.{schema}.dim_restaurant").toPandas()

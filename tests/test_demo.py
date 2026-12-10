@@ -113,6 +113,25 @@ t = sp["data_sources"]["tables"]; assert [x["identifier"] for x in t] == sorted(
 for ds in t + sp["data_sources"]["metric_views"]:
     cc = [c["column_name"] for c in ds["column_configs"]]; assert cc == sorted(cc)
 assert len(json.dumps(sp)) < 3_500_000
+# Row-level access: every table with restaurant or franchise detail has a filter, or is shared on purpose
+from restaurant_demo import access
+_, _, promo = generate()
+brief_src = (ROOT / "notebooks/04_ai_briefings.py").read_text()
+tables = {"dim_restaurant": set(dim.columns), "fact_restaurant_day": set(fact.columns),
+          "dim_promotion": set(promo.columns), "gold_ai_impact_did": set(did.columns),
+          "gold_restaurant_ai_scorecard": set(sc.columns),
+          "gold_franchise_ai_briefing": {"franchise_group"} if "SELECT franchise_group" in brief_src else set()}
+for tname, cols in tables.items():
+    if cols & {"restaurant_id", "franchise_group"}:
+        assert tname in access.POLICY_TABLES, f"{tname} has restaurant/franchise rows but no row filter"
+    else:
+        assert tname in access.SHARED_TABLES, f"{tname} is not classified as filtered or shared"
+for tname, (fn, col) in access.POLICY_TABLES.items():
+    assert col in tables[tname], f"row filter on {tname} binds missing column {col}"
+    assert any(f"FUNCTION c.s.{fn}(" in st for st in access.setup_sql("c", "s")), f"{fn} is never created"
+assert len(access.attach_sql("c", "s")) == len(access.POLICY_TABLES)
+print(f"access: {len(access.POLICY_TABLES)} filtered tables, {len(access.SHARED_TABLES)} shared")
+
 for nb in glob.glob(str(ROOT / "notebooks/*.py")) + glob.glob(str(ROOT / "src/restaurant_demo/*.py")):
     src = "\n".join(l for l in open(nb).read().splitlines() if not l.startswith("# MAGIC %pip"))
     compile(src, nb, "exec")

@@ -14,6 +14,11 @@ dbutils.widgets.text("schema", "restaurant_ai_demo")
 dbutils.widgets.text("model_endpoint", "databricks-meta-llama-3-3-70b-instruct")
 catalog, schema, ep = (dbutils.widgets.get(k) for k in ("catalog", "schema", "model_endpoint"))
 
+import os, sys
+sys.path.insert(0, os.path.abspath("../src"))
+from restaurant_demo.access import require_full_scope
+require_full_scope(spark, catalog, schema)   # briefings for every group need full scope
+
 # COMMAND ----------
 
 spark.sql(f"""

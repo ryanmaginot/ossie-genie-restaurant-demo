@@ -25,6 +25,7 @@
 | Experimentation | Staggered-rollout **difference-in-differences** against not-yet-live control restaurants, by adoption tier |
 | Insight experiences: dashboards, narratives, agents | Executive AI/BI dashboard (deployed as code, with Ask Genie), Genie, gold scorecard with recommended actions, `ai_query` franchise briefings |
 | AI-ready pipelines, responsible-AI controls | Numbers always come from SQL; the LLM only writes prose; benchmarks grade Genie; UC lineage and permissions |
+| Governed access across every surface | Unity Catalog row filters: franchise partners see only their own restaurants in Genie, the dashboard, the metric view and SQL; corporate sees all |
 
 ## Run it (about 10 minutes)
 
@@ -35,13 +36,28 @@ databricks bundle deploy -t dev   # uses "Serverless Starter Warehouse"; or --va
 databricks bundle run ai_rollout_intelligence -t dev
 ```
 
-Or import the folder into a Git folder and run `notebooks/00` → `04` in order (widgets: `catalog`, `schema`).
+Or import the folder into a Git folder and run `notebooks/00` → `05` in order (widgets: `catalog`, `schema`).
 `04_ai_briefings.py` calls a pay-per-token Foundation Model endpoint, `databricks-meta-llama-3-3-70b-instruct` by default.
 If your workspace serves a different one, pass `--var model_endpoint=<name>` at deploy time.
 
 Local checks (no Databricks needed): `python tests/test_demo.py`. This runs every compiled measure as SQL against the
 synthetic data, cross-checks the math in pandas, builds the gold tables from the compiled measures and checks the
 headline numbers, fails if `gold.py` defines a metric formula of its own, and validates the Genie payload rules.
+
+**One access rule, every surface:** notebook 05 attaches Unity Catalog row filters to the restaurant, daily-sales,
+scorecard and briefing tables. Who sees what lives in `access_user_scope` (`ALL`, or one franchise group), so the
+metric view, Genie, the dashboard (published without embedded credentials, so each viewer's own access applies) and ad
+hoc SQL all inherit it. The system-wide AI impact table has no restaurant detail and is shared by design. To view as
+a franchise partner from one login:
+
+```sql
+UPDATE workspace.restaurant_ai_demo.access_user_scope
+SET franchise_scope = 'Franchise Group 05' WHERE user_email = current_user();   -- back to 'ALL' before re-running the job
+```
+
+Asked as Franchise Group 05, Genie returns only that group's 16 restaurants; asked for another group's sales, it says
+there is no data for it. The gold and briefing steps refuse to rebuild while you are in a franchise persona, so shared
+tables are never built from one group's rows. In production the scope would come from identity-provider groups.
 
 **One source of truth all the way down:** the gold impact and scorecard tables read every metric value from the
 metric view with `MEASURE()`; `gold.py` adds only rollout windows, control groups, the DiD arithmetic and actions.
@@ -68,7 +84,8 @@ Before sharing publicly, also run the official validator from `github.com/apache
 3. **Metric view (45s):** Notebook 01 compiles it to a UC metric view, queried with `MEASURE()` at any grain. Show the registry row and the `export_to_ossie` round trip.
 4. **Genie (90s):** Ask *"Is the AI rollout working?"*, then *"Which franchise groups have the lowest AI adoption in the last 28 days?"*, then *"How did cook forecast accuracy hold up during promos for AI-live versus pre-AI restaurants?"* Point out that "SSS", "comps" and "speed of service" all resolve to the certified definitions.
 5. **So what (45s):** Open the executive dashboard: what AI is worth by wave, adoption driving value, and the 75 low-adoption restaurants with recommended actions and the waste opportunity. Every number on it comes from the same metric view Genie uses. "Installs are an IT metric; adoption is an operations metric; impact is the business metric. I'd run the AI program on all three."
-6. **Close (30s):** "Next would be Teams access through the Genie connector, row-level security by franchise group, and Genie benchmarks in CI so answers don't drift."
+6. **Governance (30s):** Switch to `Franchise Group 05` and ask Genie *"How many restaurants are there by franchise group?"*: one row, 16 restaurants. Ask for Franchise Group 02's sales: no data. "One rule in Unity Catalog, and Genie, the dashboard and SQL all follow it. Franchise partners get the same tools as corporate, scoped to their own restaurants."
+7. **Close (30s):** "Next would be Teams access through the Genie connector, scope from identity-provider groups, and Genie benchmarks in CI so answers don't drift."
 
 ## Repo layout
 
@@ -79,9 +96,10 @@ src/restaurant_demo/ossie_to_metric_view.py     Ossie → UC metric view compile
 src/restaurant_demo/measures.py                 reads certified measures from the metric view (MEASURE())
 src/restaurant_demo/gold.py                     DiD impact + restaurant scorecard, built only on certified measures
 src/restaurant_demo/genie_space.py              Genie Agent definition (instructions, trusted SQL, benchmarks)
-notebooks/00-04                          Databricks notebooks
+src/restaurant_demo/access.py                   franchise row filters: which tables, which rule, rebuild guard
+notebooks/00-05                          Databricks notebooks
 dashboards/ai_rollout_exec.lvdash.json   executive AI/BI dashboard (bundle resource, links the Genie Agent)
-databricks.yml                           bundle: 5-task job + dashboard
+databricks.yml                           bundle: 6-task job + dashboard
 tests/test_demo.py                       local checks
 ```
 
