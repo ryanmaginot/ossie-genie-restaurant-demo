@@ -90,16 +90,6 @@ Before sharing publicly, also run the official validator from `github.com/apache
 * **75 AI-live restaurants are low-adoption**, concentrated in Franchise Groups 05, 20, 08 and 11, with about $0.7M a year in waste opportunity against high adopters.
 * **The naive comparison misleads:** from Jan 1 to Nov 30, 2026, AI-live restaurant-days comp at +8.3% versus +4.1% for pre-AI days, a 4.2-point gap (Sep 1 to Nov 30, the window `tests/test_demo.py` checks: +10.2% versus +6.6%). Controlling for wave timing, the sales lift is about 2–3%.
 
-## 5-minute demo script
-
-1. **Problem (30s):** "AI is installed in thousands of restaurants. The question leadership asks is whether it's working, and the answer changes depending on whose dashboard you open. I start with one measurement backbone."
-2. **Ossie file (60s):** Open `semantic/restaurant_ops.ossie.yaml`. Show `comp_sales_growth` (comp days only, same weekday LY) and the `ai_context` instructions. "This is vendor-neutral and lives in Git. Databricks, Snowflake, dbt, Tableau and Power BI can all read it."
-3. **Metric view (45s):** Notebook 01 compiles it to a UC metric view, queried with `MEASURE()` at any grain. Show the registry row and the `export_to_ossie` round trip.
-4. **Genie (90s):** Ask *"Is the AI rollout working?"*, then *"Which franchise groups have the lowest AI adoption in the last 28 days?"*, then *"How did cook forecast accuracy hold up during promos for AI-live versus pre-AI restaurants?"* Point out that "SSS", "comps" and "speed of service" all resolve to the certified definitions.
-5. **So what (45s):** Open the executive dashboard: what AI is worth by wave, adoption driving value, and the 75 low-adoption restaurants with recommended actions and the waste opportunity. Every number on it comes from the same metric view Genie uses. "Installs are an IT metric; adoption is an operations metric; impact is the business metric. I'd run the AI program on all three."
-6. **Governance (30s):** Switch to `Franchise Group 05` and ask Genie *"How many restaurants are there by franchise group?"*: one row, 16 restaurants. Ask for Franchise Group 02's sales: no data. "One rule in Unity Catalog, and Genie, the dashboard and SQL all follow it. Franchise partners get the same tools as corporate, scoped to their own restaurants."
-7. **Monday brief (30s):** Show the corporate email, then the Franchise Group 05 version. "Leaders don't have to remember to open a dashboard: it arrives Monday at 7, scoped to their restaurants, and the button goes straight to Genie."
-8. **Close (30s):** "Next would be Teams access through the Genie connector, scope from identity-provider groups, and Genie benchmarks in CI so answers don't drift."
 
 ## Repo layout
 
